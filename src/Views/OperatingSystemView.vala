@@ -97,6 +97,10 @@ public class About.OperatingSystemView : Gtk.Box {
     private Gtk.Revealer details_button_revealer;
     private Gtk.Stack button_stack;
     private SponsorUsRow sponsor_us_row;
+    private Gtk.Label image_label;
+    private Gtk.ListBoxRow rollback_row;
+    private Gtk.Label rollback_description;
+    private BootcStatus? bootc_status = null;
 
     construct {
         add_css_class ("operating-system-view");
@@ -174,6 +178,17 @@ public class About.OperatingSystemView : Gtk.Box {
         kernel_version_label.add_css_class (Granite.CssClass.SMALL);
         kernel_version_label.add_css_class (Granite.CssClass.DIM);
 
+        // Image-based OS: show the booted image reference and digest (filled in once bootc answers)
+        image_label = new Gtk.Label (null) {
+            selectable = true,
+            xalign = 0,
+            hexpand = true,
+            ellipsize = MIDDLE,
+            visible = false
+        };
+        image_label.add_css_class (Granite.CssClass.SMALL);
+        image_label.add_css_class (Granite.CssClass.DIM);
+
         packages = new Gtk.StringList (null);
 
         updates_image = new Gtk.Image () {
@@ -213,6 +228,9 @@ public class About.OperatingSystemView : Gtk.Box {
 
         var refresh_button = new Gtk.Button.with_label (_("Refresh"));
 
+        var restart_button = new Gtk.Button.with_label (_("Restart"));
+        restart_button.add_css_class (Granite.CssClass.SUGGESTED);
+
         button_stack = new Gtk.Stack () {
             hhomogeneous = false,
             transition_type = CROSSFADE,
@@ -222,6 +240,7 @@ public class About.OperatingSystemView : Gtk.Box {
         button_stack.add_named (update_button, "update");
         button_stack.add_named (cancel_button, "cancel");
         button_stack.add_named (refresh_button, "refresh");
+        button_stack.add_named (restart_button, "restart");
 
         var details_button = new Gtk.Button.with_label (_("Learn More…")) {
             halign = START,
@@ -263,8 +282,54 @@ public class About.OperatingSystemView : Gtk.Box {
         updates_list.append (updates_grid);
         updates_list.append (automatic_updates_button);
 
+        // Roll back to the previous deployment (only shown when bootc reports one)
+        rollback_description = new Gtk.Label (null) {
+            xalign = 0,
+            hexpand = true,
+            wrap = true
+        };
+        rollback_description.add_css_class (Granite.CssClass.SMALL);
+        rollback_description.add_css_class (Granite.CssClass.DIM);
+
+        var rollback_title = new Gtk.Label (_("Roll Back Previous Update")) {
+            xalign = 0
+        };
+
+        var rollback_labels = new Gtk.Box (VERTICAL, 3) {
+            hexpand = true,
+            valign = CENTER
+        };
+        rollback_labels.append (rollback_title);
+        rollback_labels.append (rollback_description);
+
+        var rollback_button = new Gtk.Button.with_label (_("Roll Back…")) {
+            valign = CENTER
+        };
+
+        var rollback_box = new Gtk.Box (HORIZONTAL, 6) {
+            margin_top = 6,
+            margin_end = 6,
+            margin_bottom = 6,
+            margin_start = 6
+        };
+        rollback_box.append (rollback_labels);
+        rollback_box.append (rollback_button);
+
+        rollback_row = new Gtk.ListBoxRow () {
+            child = rollback_box,
+            activatable = false,
+            focusable = false,
+            visible = false
+        };
+
         updates_list.get_first_child ().focusable = false;
         updates_list.get_last_child ().focusable = false;
+
+        if (BootcStatus.is_bootc ()) {
+            // bootc stages updates in the background (systemd timer); the daemon does not auto-download.
+            automatic_updates_button.visible = false;
+            updates_list.append (rollback_row);
+        }
 
         sponsor_us_row = new SponsorUsRow ("https://github.com/sponsors/elementary");
 
@@ -344,6 +409,7 @@ public class About.OperatingSystemView : Gtk.Box {
         software_grid.attach (logo_overlay, 0, 0, 1, 3);
         software_grid.attach (title, 1, 0);
         software_grid.attach (kernel_version_label, 1, 2);
+        software_grid.attach (image_label, 1, 3);
 
         var main_box = new Granite.Box (VERTICAL, DOUBLE) {
             margin_top = 12,
@@ -433,6 +499,13 @@ public class About.OperatingSystemView : Gtk.Box {
 
         refresh_button.clicked.connect (refresh_clicked);
 
+        restart_button.clicked.connect (() => LoginManager.get_instance ().reboot ());
+        rollback_button.clicked.connect (rollback_clicked);
+
+        if (BootcStatus.is_bootc ()) {
+            load_bootc_status.begin ();
+        }
+
         details_button.clicked.connect (details_clicked);
     }
 
@@ -515,6 +588,11 @@ public class About.OperatingSystemView : Gtk.Box {
             return;
         }
 
+        // Skip during DOWNLOADING: progress updates arrive many times per second
+        if (BootcStatus.is_bootc () && current_state.state != DOWNLOADING) {
+            load_bootc_status.begin ();
+        }
+
         update_progress_revealer.reveal_child = false;
         details_button_revealer.reveal_child = current_state.state == AVAILABLE || current_state.state == ERROR;
 
@@ -557,7 +635,7 @@ public class About.OperatingSystemView : Gtk.Box {
                         details.packages.length
                     ).printf (details.packages.length, GLib.format_size (details.size));
 
-                    if (Pk.Info.SECURITY in details.info) {
+                    if (SystemUpdate.UpdateInfo.SECURITY in details.info) {
                         updates_image.icon_name = "software-update-urgent";
                     }
 
@@ -586,9 +664,9 @@ public class About.OperatingSystemView : Gtk.Box {
                 break;
             case RESTART_REQUIRED:
                 updates_image.icon_name = "system-reboot";
-                updates_title.label = _("Restart to install pending updates");
+                updates_title.label = _("Restart to Apply Update");
                 updates_description.label = _("Updates have been downloaded. A restart is required to finish installing them.");
-                button_stack.visible_child_name = "blank";
+                button_stack.visible_child_name = "restart";
                 break;
             case ERROR:
                 updates_image.icon_name = "dialog-error";
@@ -597,6 +675,94 @@ public class About.OperatingSystemView : Gtk.Box {
                 button_stack.visible_child_name = "refresh";
                 break;
         }
+    }
+
+    private async void load_bootc_status () {
+        try {
+            bootc_status = yield BootcStatus.read ();
+        } catch (Error e) {
+            warning ("Couldn't read bootc status: %s", e.message);
+            return;
+        }
+
+        var booted = bootc_status.booted;
+        if (booted != null) {
+            var version = booted.version != "" ? booted.version : _("unknown version");
+            var image = booted.image_ref != "" ? booted.image_ref : bootc_status.spec_image;
+            image_label.label = "%s · %s · %s".printf (version, image, booted.short_digest);
+            image_label.visible = true;
+        }
+
+        var previous = bootc_status.rollback;
+        rollback_row.visible = previous != null;
+        if (previous != null) {
+            rollback_description.label = _("Go back to %s (%s) after restarting.").printf (
+                previous.version != "" ? previous.version : _("the previous version"),
+                previous.short_digest
+            );
+        }
+    }
+
+    private void rollback_clicked () {
+        var dialog = new Granite.MessageDialog (
+            _("Roll Back to the Previous Update?"),
+            _("Your computer will start from the previous system version the next time it restarts. Your files and apps are not affected."),
+            new ThemedIcon ("system-reboot"),
+            Gtk.ButtonsType.CANCEL
+        ) {
+            transient_for = (Gtk.Window) get_root (),
+            modal = true
+        };
+        dialog.add_button (_("Roll Back"), Gtk.ResponseType.ACCEPT);
+
+        dialog.response.connect ((response) => {
+            dialog.destroy ();
+            if (response == Gtk.ResponseType.ACCEPT) {
+                do_rollback.begin ();
+            }
+        });
+        dialog.present ();
+    }
+
+    private async void do_rollback () {
+        try {
+            yield BootcStatus.rollback_to_previous ();
+        } catch (Error e) {
+            critical ("Failed to roll back: %s", e.message);
+
+            var error_dialog = new Granite.MessageDialog (
+                _("Couldn't Roll Back"),
+                _("The previous update could not be restored."),
+                new ThemedIcon ("dialog-error")
+            ) {
+                transient_for = (Gtk.Window) get_root (),
+                modal = true
+            };
+            error_dialog.show_error_details (e.message);
+            error_dialog.response.connect (error_dialog.destroy);
+            error_dialog.present ();
+            return;
+        }
+
+        var restart_dialog = new Granite.MessageDialog (
+            _("Restart to Finish Rolling Back"),
+            _("Restart your computer to start from the previous system version."),
+            new ThemedIcon ("system-reboot"),
+            Gtk.ButtonsType.CANCEL
+        ) {
+            transient_for = (Gtk.Window) get_root (),
+            modal = true
+        };
+        restart_dialog.add_button (_("Restart"), Gtk.ResponseType.ACCEPT).add_css_class (Granite.CssClass.SUGGESTED);
+        restart_dialog.response.connect ((response) => {
+            restart_dialog.destroy ();
+            if (response == Gtk.ResponseType.ACCEPT) {
+                LoginManager.get_instance ().reboot ();
+            }
+        });
+        restart_dialog.present ();
+
+        load_bootc_status.begin ();
     }
 
     private string to_progress_text (uint64 remain_size, uint64 total_size) {

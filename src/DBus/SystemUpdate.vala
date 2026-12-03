@@ -9,6 +9,12 @@ public interface SystemUpdate : Object {
         ERROR
     }
 
+    public enum UpdateInfo {
+        NORMAL,
+        IMPORTANT,
+        SECURITY
+    }
+
     public struct CurrentState {
         State state;
         string message;
@@ -19,7 +25,7 @@ public interface SystemUpdate : Object {
     public struct UpdateDetails {
         string[] packages;
         uint64 size;
-        Pk.Info[] info;
+        UpdateInfo[] info;
     }
 
     public signal void state_changed ();

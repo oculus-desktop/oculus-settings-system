@@ -5,6 +5,7 @@ plug_files = files(
     'Interfaces/FirmwareClient.vala',
     'Interfaces/LoginManager.vala',
     'Utils/ARMPartDecoder.vala',
+    'Utils/BootcStatus.vala',
     'Views' / 'DriversView.vala',
     'Views/FirmwareReleaseView.vala',
     'Views/FirmwareView.vala',
@@ -42,7 +43,6 @@ shared_module(
         dependency('libadwaita-1'),
         dependency('libgtop-2.0'),
         dependency('libsoup-3.0'),
-        dependency('packagekit-glib2'),
         dependency('gudev-1.0'),
         dependency('udisks2'),
         dependency('polkit-gobject-1'),
@@ -54,3 +54,6 @@ shared_module(
     install: true,
     install_dir : join_paths(switchboard_plugsdir, 'hardware')
 )
+
+# Parser sources shared with the unit tests (no GUI dependencies)
+bootc_status_dep = declare_dependency(sources: files('Utils/BootcStatus.vala'))
