@@ -433,12 +433,25 @@ public class About.OperatingSystemView : Gtk.Box {
         remix_box.append (remix_logo);
         remix_box.append (remix_notice);
 
+        // Credit for the upstream project this system is derived from (names elementary, Inc. only to refer to it).
+        var credit_label = new Gtk.Label (
+            _("Based on upstream work by elementary, Inc. <a href=\"https://oculusdesktop.com/credits\">Credits</a>")
+        ) {
+            use_markup = true,
+            wrap = true,
+            xalign = 0,
+            hexpand = true
+        };
+        credit_label.add_css_class (Granite.CssClass.SMALL);
+        credit_label.add_css_class (Granite.CssClass.DIM);
+
         var main_box = new Granite.Box (VERTICAL, DOUBLE) {
             margin_top = 12,
             valign = START
         };
         main_box.append (software_grid);
         main_box.append (remix_box);
+        main_box.append (credit_label);
         main_box.append (updates_list);
         main_box.append (links_list);
 
