@@ -26,7 +26,7 @@ public class About.OperatingSystemView : Gtk.Box {
                 _bug_url = Environment.get_os_info (GLib.OsInfoKey.BUG_REPORT_URL);
 
                 if (_bug_url == null) {
-                    _bug_url = "https://docs.elementary.io/contributor-guide/feedback/reporting-issues";
+                    _bug_url = "https://github.com/oculus-desktop/os-image/issues";
                 }
             }
 
@@ -41,7 +41,7 @@ public class About.OperatingSystemView : Gtk.Box {
                 _documentation_url = Environment.get_os_info (GLib.OsInfoKey.DOCUMENTATION_URL);
 
                 if (_documentation_url == null) {
-                    _documentation_url = "https://elementary.io/docs/learning-the-basics";
+                    _documentation_url = "https://oculusdesktop.com/basics";
                 }
             }
 
@@ -56,7 +56,7 @@ public class About.OperatingSystemView : Gtk.Box {
                 _website_url = Environment.get_os_info (GLib.OsInfoKey.HOME_URL);
 
                 if (_website_url == null) {
-                    _website_url = "https://elementary.io";
+                    _website_url = "https://oculusdesktop.com";
                 }
             }
 
@@ -72,7 +72,7 @@ public class About.OperatingSystemView : Gtk.Box {
                 _support_url = Environment.get_os_info (GLib.OsInfoKey.SUPPORT_URL);
 
                 if (_support_url == null) {
-                    _support_url = "https://elementary.io/support";
+                    _support_url = "https://oculusdesktop.com/help";
                 }
             }
 
@@ -353,7 +353,7 @@ public class About.OperatingSystemView : Gtk.Box {
         );
 
         var getinvolved_link = new LinkRow (
-            "https://elementary.io/get-involved",
+            "https://oculusdesktop.com/get-involved",
             _("Get Involved"),
             "applications-development-symbolic",
             "purple"

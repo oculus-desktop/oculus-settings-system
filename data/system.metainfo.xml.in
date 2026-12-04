@@ -27,11 +27,9 @@
 
   <content_rating type="oars-1.1" />
 
-  <url type="bugtracker">https://github.com/elementary/settings-system/issues</url>
-  <url type="donation">https://elementary.io/get-involved#funding</url>
-  <url type="help">https://github.com/elementary/settings-system/discussions</url>
-  <url type="homepage">https://elementary.io/</url>
-  <url type="translate">https://l10n.elementary.io/engage/settings/</url>
+  <url type="bugtracker">https://github.com/oculus-desktop/oculus-settings-system/issues</url>
+  <url type="help">https://oculusdesktop.com/help</url>
+  <url type="homepage">https://oculusdesktop.com/</url>
 
   <developer id="org.elementaryos">
     <name>elementary, Inc.</name>
