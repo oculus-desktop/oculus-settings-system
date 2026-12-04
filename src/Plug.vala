@@ -93,6 +93,9 @@ public class About.Plug : Switchboard.Plug {
         operating_system_view.load_logo.begin ();
     }
 
+    public override void hidden () {
+    }
+
     public override void search_callback (string location) {
         switch (location) {
             case OPERATING_SYSTEM:
