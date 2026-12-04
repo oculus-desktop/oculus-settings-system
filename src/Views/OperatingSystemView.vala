@@ -602,12 +602,19 @@ public class About.OperatingSystemView : Gtk.Box {
 
                 try {
                     var details = yield update_proxy.get_update_details ();
-                    updates_description.label = dngettext (
-                        GETTEXT_PACKAGE,
-                        "%i update available (%s)",
-                        "%i updates available (%s)",
-                        details.packages.length
-                    ).printf (details.packages.length, GLib.format_size (details.size));
+                    if (BootcStatus.is_bootc ()) {
+                        // The OS update is a single image, so a package count would always read "1".
+                        updates_description.label = details.size > 0
+                            ? _("System update available (%s)").printf (GLib.format_size (details.size))
+                            : _("System update available");
+                    } else {
+                        updates_description.label = dngettext (
+                            GETTEXT_PACKAGE,
+                            "%i update available (%s)",
+                            "%i updates available (%s)",
+                            details.packages.length
+                        ).printf (details.packages.length, GLib.format_size (details.size));
+                    }
 
                     if (SystemUpdate.UpdateInfo.SECURITY in details.info) {
                         updates_image.icon_name = "software-update-urgent";
