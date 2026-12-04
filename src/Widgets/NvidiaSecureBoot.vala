@@ -1,0 +1,147 @@
+/*
+ * Copyright 2025 Oculus Desktop
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+/**
+ * Shown under the graphics information when the bundled NVIDIA kernel modules cannot load because the machine
+ * uses Secure Boot and the Oculus module-signing key is not enrolled yet. /usr/libexec/oculus-nvidia-mok
+ * (os-image) writes the state to /run/oculus/mok-status.json at every boot and when an NVIDIA GPU appears.
+ */
+public class About.NvidiaSecureBoot : Gtk.Box {
+    private const string STATUS_PATH = "/run/oculus/mok-status.json";
+    private const string HELPER = "/usr/libexec/oculus-nvidia-mok";
+
+    private Gtk.Label message_label;
+    private Gtk.Button action_button;
+    private GLib.FileMonitor? monitor = null;
+    private string status = "not-needed";
+
+    construct {
+        orientation = HORIZONTAL;
+        spacing = 12;
+        visible = false;
+        margin_top = 6;
+
+        message_label = new Gtk.Label ("") {
+            wrap = true,
+            xalign = 0,
+            hexpand = true
+        };
+
+        action_button = new Gtk.Button ();
+        action_button.add_css_class (Granite.CssClass.SUGGESTED);
+        action_button.valign = CENTER;
+        action_button.clicked.connect (on_action);
+
+        append (new Gtk.Image.from_icon_name ("dialog-warning-symbolic"));
+        append (message_label);
+        append (action_button);
+
+        var file = GLib.File.new_for_path (STATUS_PATH);
+        try {
+            monitor = file.monitor_file (NONE);
+            monitor.changed.connect (() => refresh.begin ());
+        } catch (Error e) {
+            debug ("Cannot monitor %s: %s", STATUS_PATH, e.message);
+        }
+
+        refresh.begin ();
+    }
+
+    private async void refresh () {
+        status = "not-needed";
+        try {
+            uint8[] contents;
+            yield GLib.File.new_for_path (STATUS_PATH).load_contents_async (null, out contents, null);
+            var parser = new Json.Parser ();
+            parser.load_from_data ((string) contents);
+            status = parser.get_root ().get_object ().get_string_member_with_default ("status", "not-needed");
+        } catch (Error e) {
+            debug ("No NVIDIA Secure Boot status: %s", e.message);
+        }
+
+        switch (status) {
+            case "needs-enrollment":
+                message_label.label = _("NVIDIA graphics need a one-time Secure Boot approval before they can be used.");
+                action_button.label = _("Set Up…");
+                action_button.visible = true;
+                visible = true;
+                break;
+            case "pending-reboot":
+                message_label.label = _("Restart to finish setting up NVIDIA graphics. Choose “Enroll MOK” and enter the password you were shown.");
+                action_button.label = _("Restart…");
+                action_button.visible = true;
+                visible = true;
+                break;
+            default:
+                visible = false;
+                break;
+        }
+    }
+
+    private void on_action () {
+        if (status == "pending-reboot") {
+            restart ();
+        } else {
+            enroll.begin ();
+        }
+    }
+
+    private async void enroll () {
+        // The password only protects the confirmation screen of MokManager on the next boot.
+        const string ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789";
+        var password = new StringBuilder ();
+        for (int i = 0; i < 10; i++) {
+            password.append_c (ALPHABET[GLib.Random.int_range (0, ALPHABET.length)]);
+        }
+
+        try {
+            var process = new GLib.Subprocess (
+                GLib.SubprocessFlags.STDIN_PIPE | GLib.SubprocessFlags.STDERR_MERGE | GLib.SubprocessFlags.STDOUT_PIPE,
+                "pkexec", HELPER, "enroll"
+            );
+            string? output;
+            yield process.communicate_utf8_async (password.str + "\n", null, out output, null);
+            if (!process.get_successful ()) {
+                throw new GLib.IOError.FAILED ("%s", output ?? "");
+            }
+        } catch (Error e) {
+            critical ("Could not queue NVIDIA key enrollment: %s", e.message);
+            show_dialog (_("Couldn’t Start Setup"), _("The Secure Boot approval could not be prepared. Try again."), false);
+            return;
+        }
+
+        yield refresh ();
+        show_dialog (
+            _("Restart to Finish"),
+            _("After restarting, a blue screen appears. Choose “Enroll MOK”, then “Continue”, enter this password, and choose “Reboot”:\n\n<b>%s</b>")
+                .printf (password.str),
+            true
+        );
+    }
+
+    private void show_dialog (string heading, string body, bool offer_restart) {
+        var dialog = new Adw.AlertDialog (heading, body) {
+            body_use_markup = true
+        };
+        dialog.add_response ("later", offer_restart ? _("Restart Later") : _("Close"));
+        if (offer_restart) {
+            dialog.add_response ("restart", _("Restart Now"));
+            dialog.set_response_appearance ("restart", Adw.ResponseAppearance.SUGGESTED);
+        }
+        dialog.choose.begin (this, null, (obj, res) => {
+            if (dialog.choose.end (res) == "restart") {
+                restart ();
+            }
+        });
+    }
+
+    private void restart () {
+        try {
+            new GLib.Subprocess (GLib.SubprocessFlags.NONE, "systemctl", "reboot");
+        } catch (Error e) {
+            critical ("Could not restart: %s", e.message);
+        }
+    }
+}

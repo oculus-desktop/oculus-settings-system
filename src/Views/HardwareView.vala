@@ -117,6 +117,7 @@ public class About.HardwareView : Gtk.Box {
 
         details_box.append (processor_info);
         details_box.append (graphics_box);
+        details_box.append (new NvidiaSecureBoot ());
 
         details_box.append (memory_info);
         details_box.append (storage_info);

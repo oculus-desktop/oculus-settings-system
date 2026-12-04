@@ -1,18 +1,16 @@
 plug_files = files(
     'Plug.vala',
     'DBus' / 'SystemUpdate.vala',
-    'DBus' / 'Drivers.vala',
     'Interfaces/FirmwareClient.vala',
     'Interfaces/LoginManager.vala',
     'Utils/ARMPartDecoder.vala',
     'Utils/BootcStatus.vala',
-    'Views' / 'DriversView.vala',
     'Views/FirmwareReleaseView.vala',
     'Views/FirmwareView.vala',
     'Views/HardwareView.vala',
     'Views/OperatingSystemView.vala',
     'Widgets/FirmwareUpdateRow.vala',
-    'Widgets' / 'DriverRow.vala',
+    'Widgets' / 'NvidiaSecureBoot.vala',
     'Widgets' / 'UpdateDetailsDialog.vala'
 )
 
