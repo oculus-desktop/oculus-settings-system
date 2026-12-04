@@ -326,7 +326,8 @@ public class About.OperatingSystemView : Gtk.Box {
 
         if (BootcStatus.is_bootc ()) {
             // bootc stages updates in the background (systemd timer); the daemon does not auto-download.
-            automatic_updates_button.visible = false;
+            // Hide the list row wrapping the switch; hiding only the switch leaves an empty bordered row.
+            automatic_updates_button.get_parent ().visible = false;
             updates_list.append (rollback_row);
         }
 
