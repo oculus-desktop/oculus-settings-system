@@ -91,6 +91,8 @@ public class About.OperatingSystemView : Gtk.Box {
     private Gtk.Grid software_grid;
     private Gtk.Box remix_box;
     private Gtk.Picture remix_logo;
+    private Adw.Clamp clamp;
+    private Gtk.ScrolledWindow scrolled_window;
     private Gtk.Image updates_image;
     private Gtk.Label updates_title;
     private Gtk.ProgressBar update_progress_bar;
@@ -440,13 +442,15 @@ public class About.OperatingSystemView : Gtk.Box {
         main_box.append (updates_list);
         main_box.append (links_list);
 
-        var clamp = new Adw.Clamp () {
+        clamp = new Adw.Clamp () {
             child = main_box
         };
 
-        var scrolled_window = new Gtk.ScrolledWindow () {
+        scrolled_window = new Gtk.ScrolledWindow () {
             child = clamp
         };
+
+        scrolled_window.map.connect (update_min_height);
 
         orientation = Gtk.Orientation.VERTICAL;
         spacing = 12;
@@ -539,6 +543,14 @@ public class About.OperatingSystemView : Gtk.Box {
         }
     }
 
+    // Ask for enough height to show the whole page so it does not need a scrollbar
+    // (it still scrolls if the screen is too small for that).
+    private void update_min_height () {
+        int natural_height;
+        clamp.measure (Gtk.Orientation.VERTICAL, 600, null, out natural_height, null, null);
+        scrolled_window.min_content_height = natural_height;
+    }
+
     private void update_remix_logo () {
         // Fedora blue mark on transparent for light backgrounds, the black-tile mark for dark ones.
         var name = Adw.StyleManager.get_default ().dark ? "Black-Blue" : "Transparent-Blue";
@@ -587,6 +599,10 @@ public class About.OperatingSystemView : Gtk.Box {
             remix_label.add_css_class (Granite.CssClass.DIM);
             software_grid.attach (remix_label, 1, 1);
             remix_box.visible = true;
+            Idle.add (() => {
+                update_min_height ();
+                return Source.REMOVE;
+            });
         }
     }
 
@@ -701,6 +717,11 @@ public class About.OperatingSystemView : Gtk.Box {
                 button_stack.visible_child_name = "refresh";
                 break;
         }
+
+        Idle.add (() => {
+            update_min_height ();
+            return Source.REMOVE;
+        });
     }
 
     private async void load_bootc_status () {
