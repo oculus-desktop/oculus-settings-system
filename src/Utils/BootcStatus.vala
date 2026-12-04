@@ -107,6 +107,15 @@ public class About.BootcStatus : Object {
      * by os-image's 50-oculus-bootc.rules, so only they get the pkexec fallback (no surprise prompt).
      */
     public static async BootcStatus read () throws Error {
+        // bootc needs root; os-image publishes a world-readable snapshot (oculus-bootc-status.timer).
+        try {
+            string snapshot;
+            FileUtils.get_contents ("/run/oculus/bootc-status.json", out snapshot);
+            return parse (snapshot);
+        } catch (Error e) {
+            debug ("No usable bootc status snapshot: %s", e.message);
+        }
+
         string[] argv = { BOOTC, "status", "--format=json" };
 
         try {
@@ -123,6 +132,13 @@ public class About.BootcStatus : Object {
     /** Runs `pkexec bootc rollback`; the new deployment applies at next boot. */
     public static async void rollback_to_previous () throws Error {
         yield run ({ "pkexec", BOOTC, "rollback" });
+
+        // Refresh the snapshot so Settings and the notifier see the rollback; best effort.
+        try {
+            yield run ({ "pkexec", "/usr/libexec/oculus-bootc-status-snapshot", "--force-check" });
+        } catch (Error e) {
+            debug ("Couldn't refresh bootc snapshot: %s", e.message);
+        }
     }
 
     private static async string run (string[] argv) throws Error {
