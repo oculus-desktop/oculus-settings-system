@@ -89,6 +89,8 @@ public class About.OperatingSystemView : Gtk.Box {
     private SystemUpdate? update_proxy = null;
     private SystemUpdate.CurrentState? current_state = null;
     private Gtk.Grid software_grid;
+    private Gtk.Box remix_box;
+    private Gtk.Picture remix_logo;
     private Gtk.Image updates_image;
     private Gtk.Label updates_title;
     private Gtk.ProgressBar update_progress_bar;
@@ -398,11 +400,43 @@ public class About.OperatingSystemView : Gtk.Box {
         software_grid.attach (kernel_version_label, 1, 2);
         software_grid.attach (image_label, 1, 3);
 
+        // Fedora Remix attribution; shown by get_upstream_release () when the image is built from Fedora.
+        // Official artwork from the fedora-remix-logos package, used unmodified.
+        remix_logo = new Gtk.Picture () {
+            content_fit = CONTAIN,
+            can_shrink = true,
+            width_request = 109,
+            height_request = 56,
+            valign = START,
+            alternative_text = _("Fedora Remix")
+        };
+        update_remix_logo ();
+        Adw.StyleManager.get_default ().notify["dark"].connect (update_remix_logo);
+
+        var remix_notice = new Gtk.Label (
+            _("This system includes modified Fedora software and is not provided or supported by the Fedora Project. Unmodified Fedora software is available from the <a href=\"https://fedoraproject.org/\">Fedora Project website</a>.")
+        ) {
+            use_markup = true,
+            wrap = true,
+            xalign = 0,
+            hexpand = true,
+            valign = CENTER
+        };
+        remix_notice.add_css_class (Granite.CssClass.SMALL);
+        remix_notice.add_css_class (Granite.CssClass.DIM);
+
+        remix_box = new Gtk.Box (HORIZONTAL, 12) {
+            visible = false
+        };
+        remix_box.append (remix_logo);
+        remix_box.append (remix_notice);
+
         var main_box = new Granite.Box (VERTICAL, DOUBLE) {
             margin_top = 12,
             valign = START
         };
         main_box.append (software_grid);
+        main_box.append (remix_box);
         main_box.append (updates_list);
         main_box.append (links_list);
 
@@ -505,43 +539,54 @@ public class About.OperatingSystemView : Gtk.Box {
         }
     }
 
+    private void update_remix_logo () {
+        // Fedora blue mark on transparent for light backgrounds, the black-tile mark for dark ones.
+        var name = Adw.StyleManager.get_default ().dark ? "Black-Blue" : "Transparent-Blue";
+        remix_logo.file = File.new_for_path ("/usr/share/pixmaps/fedora-remix-logos/Fedora-Remix-%s.png".printf (name));
+    }
+
     private async void get_upstream_release () {
-        // Upstream distro version (for "Built on" text)
-        // FIXME: Add distro specific field to /etc/os-release and use that instead
-        // Like "ELEMENTARY_UPSTREAM_DISTRO_NAME" or something
+        // Fedora release this image is derived from, read from /usr/lib/upstream-os-release
+        // (shipped by oculus-release). Shown with the Fedora Remix mark, as Fedora's
+        // trademark guidelines require for derived distributions.
         var file = File.new_for_path ("/usr/lib/upstream-os-release");
-        string? upstream_release = null;
+        string? upstream_id = null;
+        string? upstream_version = null;
         try {
             var dis = new DataInputStream (yield file.read_async ());
             string line;
-            // Read lines until end of file (null) is reached
             while ((line = yield dis.read_line_async ()) != null) {
-                if (line.has_prefix ("PRETTY_NAME")) {
-                    var distrib_component = line.split ("=", 2);
-                    if (distrib_component.length == 2) {
-                        upstream_release = (owned) distrib_component[1];
-                        if (upstream_release.has_prefix ("\"") && upstream_release.has_suffix ("\"")) {
-                            upstream_release = upstream_release.substring (1, upstream_release.length - 2);
-                        }
+                var parts = line.split ("=", 2);
+                if (parts.length != 2) {
+                    continue;
+                }
 
-                        break;
-                    }
+                var value = parts[1].strip ();
+                if (value.has_prefix ("\"") && value.has_suffix ("\"") && value.length >= 2) {
+                    value = value.substring (1, value.length - 2);
+                }
+
+                if (parts[0] == "ID") {
+                    upstream_id = value;
+                } else if (parts[0] == "VERSION_ID") {
+                    upstream_version = value;
                 }
             }
         } catch (Error e) {
-            warning ("Couldn't read upstream lsb-release file, assuming none");
+            warning ("Couldn't read upstream-os-release file, assuming none");
             debug ("Error was: %s", e.message);
         }
 
-        if (upstream_release != null) {
-            var based_off = new Gtk.Label (_("Built on %s").printf (upstream_release)) {
+        if (upstream_id == "fedora" && upstream_version != null) {
+            var remix_label = new Gtk.Label (_("Fedora Remix %s").printf (upstream_version)) {
                 selectable = true,
                 xalign = 0,
                 hexpand = true
             };
-            based_off.add_css_class (Granite.CssClass.SMALL);
-            based_off.add_css_class (Granite.CssClass.DIM);
-            software_grid.attach (based_off, 1, 1);
+            remix_label.add_css_class (Granite.CssClass.SMALL);
+            remix_label.add_css_class (Granite.CssClass.DIM);
+            software_grid.attach (remix_label, 1, 1);
+            remix_box.visible = true;
         }
     }
 
