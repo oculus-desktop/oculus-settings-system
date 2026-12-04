@@ -96,7 +96,6 @@ public class About.OperatingSystemView : Gtk.Box {
     private Gtk.Label updates_description;
     private Gtk.Revealer details_button_revealer;
     private Gtk.Stack button_stack;
-    private SponsorUsRow sponsor_us_row;
     private Gtk.Label image_label;
     private Gtk.ListBoxRow rollback_row;
     private Gtk.Label rollback_description;
@@ -331,19 +330,6 @@ public class About.OperatingSystemView : Gtk.Box {
             updates_list.append (rollback_row);
         }
 
-        sponsor_us_row = new SponsorUsRow ("https://github.com/sponsors/elementary");
-
-        var sponsor_list = new Gtk.ListBox () {
-            valign = CENTER,
-            show_separators = true,
-            selection_mode = NONE,
-            hexpand = true
-        };
-        sponsor_list.add_css_class ("boxed-list");
-        sponsor_list.add_css_class (Granite.STYLE_CLASS_RICH_LIST);
-
-        sponsor_list.append (sponsor_us_row);
-
         var thebasics_link = new LinkRow (
             documentation_url,
             _("Basics Guide"),
@@ -417,7 +403,6 @@ public class About.OperatingSystemView : Gtk.Box {
         };
         main_box.append (software_grid);
         main_box.append (updates_list);
-        main_box.append (sponsor_list);
         main_box.append (links_list);
 
         var clamp = new Adw.Clamp () {
@@ -450,10 +435,6 @@ public class About.OperatingSystemView : Gtk.Box {
             } else {
                 launch_uri (bug_url);
             }
-        });
-
-        sponsor_list.row_activated.connect ((row) => {
-            launch_uri (((SponsorUsRow) row).uri);
         });
 
         links_list.row_activated.connect ((row) => {
@@ -521,14 +502,6 @@ public class About.OperatingSystemView : Gtk.Box {
         } catch (Error e) {
             warning ("Failed to load logo file: %s", e.message);
         }
-    }
-
-    public void load_sponsors_goal (GLib.Cancellable cancellable) {
-        if (sponsor_us_row.was_loaded) {
-            return;
-        }
-
-        sponsor_us_row.get_goal_progress (cancellable);
     }
 
     private async void get_upstream_release () {
@@ -950,121 +923,6 @@ public class About.OperatingSystemView : Gtk.Box {
 
             child = box;
             add_css_class ("link");
-        }
-    }
-
-    private class SponsorUsRow : Gtk.ListBoxRow {
-        public string uri { get; construct; }
-
-        private Gtk.Label target_label;
-        private Gtk.LevelBar levelbar;
-        private Gtk.Revealer details_revealer;
-
-        public SponsorUsRow (string uri) {
-            Object (
-                uri: uri
-            );
-        }
-
-        public bool was_loaded {
-            get {
-                return details_revealer.reveal_child;
-            }
-        }
-
-        class construct {
-            set_accessible_role (LINK);
-        }
-
-        construct {
-            var image = new Gtk.Image.from_icon_name ("face-heart-symbolic");
-            image.add_css_class (Granite.CssClass.ACCENT);
-            image.add_css_class ("pink");
-
-            var main_label = new Gtk.Label (_("Sponsor Us")) {
-                halign = START,
-                hexpand = true
-            };
-
-            target_label = new Gtk.Label (null) {
-                halign = START
-            };
-            target_label.add_css_class (Granite.CssClass.DIM);
-            target_label.add_css_class (Granite.CssClass.SMALL);
-
-            levelbar = new Gtk.LevelBar ();
-            levelbar.add_css_class (Granite.STYLE_CLASS_FLAT);
-            levelbar.add_css_class ("pink");
-
-            var details_box = new Gtk.Box (VERTICAL, 0);
-            details_box.append (target_label);
-            details_box.append (levelbar);
-
-            details_revealer = new Gtk.Revealer () {
-                child = details_box,
-                reveal_child = false
-            };
-
-            var link_image = new Gtk.Image.from_icon_name ("adw-external-link-symbolic");
-
-            var grid = new Gtk.Grid () {
-                valign = CENTER
-            };
-            grid.attach (image, 0, 0, 1, 2);
-            grid.attach (main_label, 1, 0);
-            grid.attach (details_revealer, 1, 1);
-            grid.attach (link_image, 2, 0, 2, 2);
-
-            child = grid;
-            add_css_class ("link");
-        }
-
-        public void get_goal_progress (GLib.Cancellable cancellable) {
-            var message = new Soup.Message ("GET", "https://elementary.io/api/sponsors_goal");
-            var session = new Soup.Session ();
-            session.send_and_read_async.begin (message, GLib.Priority.DEFAULT, cancellable , (obj, res) => {
-                try {
-                    var bytes = session.send_and_read_async.end (res);
-
-                    var output = (string) bytes.get_data ();
-                    if (output == null) {
-                        return;
-                    }
-
-                    var parser = new Json.Parser ();
-                    parser.load_from_data (output);
-
-                    var root = parser.get_root ();
-                    if (root.get_node_type () != OBJECT) {
-                        return;
-                    }
-
-                    int64 percent_complete = root.get_object ().get_int_member ("percent");
-                    double target_value = root.get_object ().get_double_member ("target");
-
-                    var animation_target = new Adw.CallbackAnimationTarget ((val) => {
-                        ///TRANSLATORS: first value is a percentage, second value is an amount in USD
-                        target_label.label = _("%.0f%% towards $%'5.0f per month goal").printf (
-                            Math.round (val),
-                            target_value
-                        );
-
-                        levelbar.value = val / 100.0;
-                    });
-
-                    var animation = new Adw.TimedAnimation (
-                        this, 0, percent_complete, 1000,
-                        animation_target
-                    ) {
-                        easing = EASE_IN_OUT_QUAD
-                    };
-
-                    details_revealer.reveal_child = true;
-                    animation.play ();
-                } catch (Error e) {
-                    critical (e.message);
-                }
-            });
         }
     }
 }

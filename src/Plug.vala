@@ -27,7 +27,6 @@ public class About.Plug : Switchboard.Plug {
     private OperatingSystemView operating_system_view;
     private Adw.ToolbarView toolbarview;
     private Gtk.Stack stack;
-    private GLib.Cancellable sponsors_goal_cancellable;
 
     public Plug () {
         GLib.Intl.bindtextdomain (About.GETTEXT_PACKAGE, About.LOCALEDIR);
@@ -92,15 +91,6 @@ public class About.Plug : Switchboard.Plug {
 
     public override void shown () {
         operating_system_view.load_logo.begin ();
-
-        sponsors_goal_cancellable = new GLib.Cancellable ();
-        operating_system_view.load_sponsors_goal (sponsors_goal_cancellable);
-    }
-
-    public override void hidden () {
-        if (sponsors_goal_cancellable != null) {
-            sponsors_goal_cancellable.cancel ();
-        }
     }
 
     public override void search_callback (string location) {
@@ -128,7 +118,7 @@ public class About.Plug : Switchboard.Plug {
         search_results.set ("%s → %s → %s".printf (display_name, _("Operating System"), _("Automatic Updates")), OPERATING_SYSTEM);
         search_results.set ("%s → %s → %s".printf (display_name, _("Operating System"), _("Basics Guide")), OPERATING_SYSTEM);
         search_results.set ("%s → %s → %s".printf (display_name, _("Operating System"), _("Get Help")), OPERATING_SYSTEM);
-        search_results.set ("%s → %s → %s".printf (display_name, _("Operating System"), _("Get Involved or Sponsor Us")), OPERATING_SYSTEM);
+        search_results.set ("%s → %s → %s".printf (display_name, _("Operating System"), _("Get Involved")), OPERATING_SYSTEM);
         search_results.set ("%s → %s → %s".printf (display_name, _("Operating System"), _("Get Support")), OPERATING_SYSTEM);
         search_results.set ("%s → %s → %s".printf (display_name, _("Operating System"), _("Our Website")), OPERATING_SYSTEM);
         search_results.set ("%s → %s → %s".printf (display_name, _("Operating System"), _("Report a Problem")), OPERATING_SYSTEM);
