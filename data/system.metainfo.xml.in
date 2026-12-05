@@ -9,16 +9,19 @@
   <icon type="stock">application-x-firmware</icon>
   <name>System</name>
   <summary>View operating system and hardware information</summary>
+  <description>
+    <p>Based on upstream work by elementary, Inc.</p>
+  </description>
 
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/elementary/settings-system/8.1.0/data/screenshot.png</image>
+      <image>https://raw.githubusercontent.com/oculus-desktop/oculus-desktop/HEAD/data/screenshot.png</image>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/elementary/settings-system/8.1.0/data/screenshot-hardware.png</image>
+      <image>https://raw.githubusercontent.com/oculus-desktop/oculus-desktop/HEAD/data/screenshot-hardware.png</image>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/elementary/settings-system/8.1.0/data/screenshot-firmware.png</image>
+      <image>https://raw.githubusercontent.com/oculus-desktop/oculus-desktop/HEAD/data/screenshot-firmware.png</image>
     </screenshot>
   </screenshots>
 
@@ -28,11 +31,10 @@
   <url type="help">https://oculusdesktop.com/help</url>
   <url type="homepage">https://oculusdesktop.com/</url>
 
-  <developer id="org.elementaryos">
-    <name>elementary, Inc.</name>
+  <developer id="com.oculusdesktop">
+    <name>Oculus Desktop Project</name>
   </developer>
-  <project_group>elementary</project_group>
-  <update_contact>contact_at_elementary.io</update_contact>
+  <project_group>Oculus Desktop</project_group>
 
   <releases>
     <release version="8.2.3" date="2026-05-01" urgency="medium">
@@ -43,7 +45,7 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/settings-system/issues/397">CPU name is blank when fails to parse it</issue>
+        <issue>CPU name is blank when fails to parse it</issue>
       </issues>
     </release>
 
@@ -56,8 +58,8 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/settings-system/issues/379">Ship "auth-fingerprint" icon</issue>
-        <issue url="https://github.com/elementary/settings-system/issues/392">System plug is missing</issue>
+        <issue>Ship "auth-fingerprint" icon</issue>
+        <issue>System plug is missing</issue>
       </issues>
     </release>
 
@@ -69,8 +71,8 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/settings-system/issues/219">show when search for "About"</issue>
-        <issue url="https://github.com/elementary/switchboard/discussions/343">About the "Restart required" message</issue>
+        <issue>show when search for "About"</issue>
+        <issue>About the "Restart required" message</issue>
       </issues>
     </release>
 
@@ -82,10 +84,10 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/settings-system/issues/239">Segfault</issue>
-        <issue url="https://github.com/elementary/settings-system/issues/310">Progress indicator when downloading updates</issue>
-        <issue url="https://github.com/elementary/settings-system/issues/338">System causes Switchboard to close</issue>
-        <issue url="https://github.com/elementary/settings-system/issues/342">Refreshing update check does not refresh "Last refreshed"</issue>
+        <issue>Segfault</issue>
+        <issue>Progress indicator when downloading updates</issue>
+        <issue>System causes Switchboard to close</issue>
+        <issue>Refreshing update check does not refresh "Last refreshed"</issue>
       </issues>
     </release>
 
@@ -97,7 +99,7 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/settings-system/issues/329">Show sponsor goal progress bar</issue>
+        <issue>Show sponsor goal progress bar</issue>
       </issues>
     </release>
 
@@ -115,13 +117,13 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/settings-system/issues/60">Fund elementary OS</issue>
-        <issue url="https://github.com/elementary/settings-system/issues/248">Feature to change Hostname</issue>
-        <issue url="https://github.com/elementary/settings-system/issues/272">Wallpaper placeholder is visible behind elementary logo during navigation to plug</issue>
-        <issue url="https://github.com/elementary/settings-system/issues/274">does not compile with appstream 1.0.0</issue>
-        <issue url="https://github.com/elementary/settings-system/issues/291">Use software-update-urgent if any security updates are included</issue>
-        <issue url="https://github.com/elementary/settings-system/issues/295">Revamp links to match Onboarding</issue>
-        <issue url="https://github.com/elementary/settings-systemt/issues/312">Updates section empty if settings-daemon can't connect</issue>
+        <issue>Fund elementary OS</issue>
+        <issue>Feature to change Hostname</issue>
+        <issue>Wallpaper placeholder is visible behind elementary logo during navigation to plug</issue>
+        <issue>does not compile with appstream 1.0.0</issue>
+        <issue>Use software-update-urgent if any security updates are included</issue>
+        <issue>Revamp links to match Onboarding</issue>
+        <issue>Updates section empty if settings-daemon can't connect</issue>
       </issues>
     </release>
 
