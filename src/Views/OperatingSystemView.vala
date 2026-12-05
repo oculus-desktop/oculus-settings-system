@@ -476,7 +476,7 @@ public class About.OperatingSystemView : Gtk.Box {
         settings_restore_button.clicked.connect (settings_restore_clicked);
 
         bug_button.clicked.connect (() => {
-            var appinfo = new GLib.DesktopAppInfo ("io.elementary.feedback.desktop");
+            var appinfo = new GLib.DesktopAppInfo ("com.oculusdesktop.feedback.desktop");
             if (appinfo != null) {
                 try {
                     appinfo.launch (null, null);
@@ -495,7 +495,7 @@ public class About.OperatingSystemView : Gtk.Box {
 
         get_upstream_release.begin ();
 
-        Bus.get_proxy.begin<SystemUpdate> (SESSION, "io.elementary.settings-daemon", "/io/elementary/settings_daemon", 0, null, (obj, res) => {
+        Bus.get_proxy.begin<SystemUpdate> (SESSION, "com.oculusdesktop.settings-daemon", "/com/oculusdesktop/settings_daemon", 0, null, (obj, res) => {
             try {
                 update_proxy = Bus.get_proxy.end (res);
 
@@ -928,11 +928,11 @@ public class About.OperatingSystemView : Gtk.Box {
         string[] pantheon_schemas = {};
         string[] prefixes = {
             "io.elementary.desktop",
-            "io.elementary.dock",
-            "io.elementary.onboarding",
-            "io.elementary.settings",
-            "io.elementary.settings-daemon",
-            "io.elementary.wingpanel",
+            "com.oculusdesktop.dock",
+            "com.oculusdesktop.onboarding",
+            "com.oculusdesktop.settings",
+            "com.oculusdesktop.settings-daemon",
+            "com.oculusdesktop.wingpanel",
             "org.gnome.desktop",
             "org.gnome.settings-daemon",
             "org.pantheon.desktop"

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
-  <gresource prefix="/io/elementary/settings/system">
+  <gresource prefix="/com/oculusdesktop/settings/system">
     <file alias="OperatingSystemView.css" compressed="true">OperatingSystemView.css</file>
   </gresource>
-  <gresource prefix="/io/elementary/settings/icons">
+  <gresource prefix="/com/oculusdesktop/settings/icons">
     <file alias="24x24/devices/application-x-firmware.svg"compressed="true">icons/24/application-x-firmware.svg</file>
     <file alias="32x32/devices/application-x-firmware.svg"compressed="true">icons/32/application-x-firmware.svg</file>
     <file alias="48x48/devices/application-x-firmware.svg"compressed="true">icons/48/application-x-firmware.svg</file>

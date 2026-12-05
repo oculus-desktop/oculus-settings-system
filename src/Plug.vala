@@ -39,7 +39,7 @@ public class About.Plug : Switchboard.Plug {
 
         Object (
             category: Category.SYSTEM,
-            code_name: "io.elementary.settings.system",
+            code_name: "com.oculusdesktop.settings.system",
             display_name: _("System"),
             description: _("View operating system and hardware information"),
             icon: "application-x-firmware",
