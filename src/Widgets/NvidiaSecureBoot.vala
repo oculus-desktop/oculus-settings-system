@@ -11,6 +11,9 @@
 public class About.NvidiaSecureBoot : Gtk.Box {
     private const string STATUS_PATH = "/run/oculus/mok-status.json";
     private const string HELPER = "/usr/libexec/oculus-nvidia-mok";
+    // Fixed and public on purpose (Universal Blue does the same): MokManager only needs proof that someone is at the
+    // keyboard during boot. Keep in sync with os-image's oculus-nvidia-mok and oculus-initial-setup.
+    private const string MOK_PASSWORD = "oculusdesktop";
 
     private Gtk.Label message_label;
     private Gtk.Button action_button;
@@ -69,7 +72,7 @@ public class About.NvidiaSecureBoot : Gtk.Box {
                 visible = true;
                 break;
             case "pending-reboot":
-                message_label.label = _("Restart to finish setting up NVIDIA graphics. Choose “Enroll MOK” and enter the password you were shown.");
+                message_label.label = _("Restart to finish setting up NVIDIA graphics. Choose “Enroll MOK” and enter the password %s.").printf (MOK_PASSWORD);
                 action_button.label = _("Restart…");
                 action_button.visible = true;
                 visible = true;
@@ -89,20 +92,13 @@ public class About.NvidiaSecureBoot : Gtk.Box {
     }
 
     private async void enroll () {
-        // The password only protects the confirmation screen of MokManager on the next boot.
-        const string ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789";
-        var password = new StringBuilder ();
-        for (int i = 0; i < 10; i++) {
-            password.append_c (ALPHABET[GLib.Random.int_range (0, ALPHABET.length)]);
-        }
-
         try {
             var process = new GLib.Subprocess (
-                GLib.SubprocessFlags.STDIN_PIPE | GLib.SubprocessFlags.STDERR_MERGE | GLib.SubprocessFlags.STDOUT_PIPE,
+                GLib.SubprocessFlags.STDERR_MERGE | GLib.SubprocessFlags.STDOUT_PIPE,
                 "pkexec", HELPER, "enroll"
             );
             string? output;
-            yield process.communicate_utf8_async (password.str + "\n", null, out output, null);
+            yield process.communicate_utf8_async (null, null, out output, null);
             if (!process.get_successful ()) {
                 throw new GLib.IOError.FAILED ("%s", output ?? "");
             }
@@ -116,7 +112,7 @@ public class About.NvidiaSecureBoot : Gtk.Box {
         show_dialog (
             _("Restart to Finish"),
             _("After restarting, a blue screen appears. Choose “Enroll MOK”, then “Continue”, enter this password, and choose “Reboot”:\n\n<b>%s</b>")
-                .printf (password.str),
+                .printf (MOK_PASSWORD),
             true
         );
     }
