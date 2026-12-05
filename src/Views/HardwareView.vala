@@ -448,7 +448,8 @@ public class About.HardwareView : Gtk.Box {
     }
 
     private async void get_storage_info () {
-        var file_root = GLib.File.new_for_path ("/");
+        // Oculus Desktop: "/" is a tiny composefs overlay on bootc; the home directory sits on the real disk.
+        var file_root = GLib.File.new_for_path (GLib.Environment.get_home_dir ());
         string storage_capacity = "";
 
         uint64 storage_total = 0;
