@@ -4,5 +4,6 @@ src/Views/FirmwareView.vala
 src/Views/HardwareView.vala
 src/Views/OperatingSystemView.vala
 src/Widgets/FirmwareUpdateRow.vala
+src/Widgets/GraphicsDetails.vala
 src/Widgets/NvidiaSecureBoot.vala
 src/Widgets/UpdateDetailsDialog.vala
