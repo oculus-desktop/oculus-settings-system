@@ -10,7 +10,9 @@ plug_files = files(
     'Views/HardwareView.vala',
     'Views/OperatingSystemView.vala',
     'Widgets/FirmwareUpdateRow.vala',
+    'Widgets' / 'BootcUpdateDialog.vala',
     'Widgets' / 'GraphicsDetails.vala',
+    'Widgets' / 'InstalledPackagesDialog.vala',
     'Widgets' / 'NvidiaSecureBoot.vala',
     'Widgets' / 'UpdateDetailsDialog.vala'
 )

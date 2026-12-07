@@ -402,6 +402,20 @@ public class About.OperatingSystemView : Gtk.Box {
         software_grid.attach (kernel_version_label, 1, 2);
         software_grid.attach (image_label, 1, 3);
 
+        var packages_button = new Gtk.Button.with_label (_("Installed Packages…")) {
+            halign = START,
+            has_frame = false,
+            margin_top = 3
+        };
+        packages_button.add_css_class ("link");
+        packages_button.add_css_class (Granite.CssClass.SMALL);
+        packages_button.clicked.connect (() => {
+            new InstalledPackagesDialog () {
+                transient_for = (Gtk.Window) get_root ()
+            }.present ();
+        });
+        software_grid.attach (packages_button, 1, 4);
+
         // Fedora Remix attribution; shown by get_upstream_release () when the image is built from Fedora.
         // Official artwork from the fedora-remix-logos package, used unmodified.
         remix_logo = new Gtk.Picture () {
@@ -642,7 +656,14 @@ public class About.OperatingSystemView : Gtk.Box {
         }
 
         update_progress_revealer.reveal_child = false;
-        details_button_revealer.reveal_child = current_state.state == AVAILABLE || current_state.state == ERROR;
+        stop_pulse ();
+        if (current_state.state != DOWNLOADING) {
+            download_size_max = 0;
+        }
+
+        details_button_revealer.reveal_child = current_state.state == AVAILABLE
+            || current_state.state == ERROR
+            || (current_state.state == RESTART_REQUIRED && BootcStatus.is_bootc ());
 
         switch (current_state.state) {
             case UP_TO_DATE:
@@ -701,8 +722,14 @@ public class About.OperatingSystemView : Gtk.Box {
                 }
                 break;
             case DOWNLOADING:
-                update_progress_revealer.reveal_child = current_state.percentage > 0;
-                update_progress_bar.fraction = current_state.percentage / 100.0;
+                // Always show the bar while downloading; pulse until real progress arrives.
+                update_progress_revealer.reveal_child = true;
+                if (current_state.percentage > 0) {
+                    update_progress_bar.fraction = current_state.percentage / 100.0;
+                } else {
+                    update_progress_bar.fraction = 0;
+                    start_pulse ();
+                }
 
                 download_size_remaining = current_state.download_size_remaining;
                 if (download_size_remaining > download_size_max) {
@@ -721,6 +748,15 @@ public class About.OperatingSystemView : Gtk.Box {
                 updates_image.icon_name = "system-reboot";
                 updates_title.label = _("Restart to Apply Update");
                 updates_description.label = _("Updates have been downloaded. A restart is required to finish installing them.");
+
+                if (BootcStatus.is_bootc ()) {
+                    try {
+                        var staged_details = yield update_proxy.get_update_details ();
+                        packages.splice (0, packages.get_n_items (), staged_details.packages);
+                    } catch (Error e) {
+                        warning ("Failed to get staged update details: %s", e.message);
+                    }
+                }
                 button_stack.visible_child_name = "restart";
                 break;
             case ERROR:
@@ -825,6 +861,26 @@ public class About.OperatingSystemView : Gtk.Box {
         load_bootc_status.begin ();
     }
 
+    private uint pulse_id = 0;
+
+    private void start_pulse () {
+        if (pulse_id != 0) {
+            return;
+        }
+
+        pulse_id = Timeout.add (150, () => {
+            update_progress_bar.pulse ();
+            return Source.CONTINUE;
+        });
+    }
+
+    private void stop_pulse () {
+        if (pulse_id != 0) {
+            Source.remove (pulse_id);
+            pulse_id = 0;
+        }
+    }
+
     private string to_progress_text (uint64 remain_size, uint64 total_size) {
         if (total_size == 0) {
             return "";
@@ -856,6 +912,14 @@ public class About.OperatingSystemView : Gtk.Box {
 
             message_dialog.response.connect (message_dialog.destroy);
             message_dialog.present ();
+            return;
+        }
+
+        if (BootcStatus.is_bootc ()) {
+            var bootc_dialog = new BootcUpdateDialog (packages) {
+                transient_for = (Gtk.Window) get_root ()
+            };
+            bootc_dialog.present ();
             return;
         }
 
