@@ -5,6 +5,7 @@ plug_files = files(
     'Interfaces/LoginManager.vala',
     'Utils/ARMPartDecoder.vala',
     'Utils/BootcStatus.vala',
+    'Utils/FocusSelection.vala',
     'Views/FirmwareReleaseView.vala',
     'Views/FirmwareView.vala',
     'Views/HardwareView.vala',

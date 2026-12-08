@@ -43,6 +43,7 @@ public class About.HardwareView : Gtk.Box {
             text = get_host_name ()
         };
         hostname_entry.add_css_class (Granite.STYLE_CLASS_H2_LABEL);
+        unselect_on_focus (hostname_entry);
 
         if (!has_hostname_permission ()) {
             hostname_entry.secondary_icon_name = "changes-prevent-symbolic";
@@ -56,6 +57,8 @@ public class About.HardwareView : Gtk.Box {
             selectable = true,
             xalign = 0
         };
+
+        unselect_on_focus (processor_info);
 
         var memory_info = new Gtk.Label (_("%s memory").printf (memory)) {
             ellipsize = MIDDLE,
@@ -93,22 +96,28 @@ public class About.HardwareView : Gtk.Box {
             use_fallback = true
         };
 
-        if (oem_enabled) {
-            var manufacturer_info = new Gtk.Label (manufacturer_name) {
+        string[] model_parts = {};
+        if (manufacturer_name != null) {
+            model_parts += Markup.escape_text (manufacturer_name);
+        }
+
+        if (product_name != null) {
+            model_parts += "<b>%s</b>".printf (Markup.escape_text (product_name));
+        }
+
+        if (product_version != null) {
+            model_parts += Markup.escape_text (product_version);
+        }
+
+        if (model_parts.length > 0) {
+            var manufacturer_info = new Gtk.Label (string.joinv (" ", model_parts)) {
                 ellipsize = MIDDLE,
                 selectable = true,
+                use_markup = true,
                 xalign = 0
             };
             manufacturer_info.add_css_class (Granite.CssClass.DIM);
-
-            if (product_name != null) {
-                manufacturer_info.label += " <b>%s</b>".printf (product_name);
-                manufacturer_info.use_markup = true;
-            }
-
-            if (product_version != null) {
-                manufacturer_info.label += " %s".printf (product_version);
-            }
+            unselect_on_focus (manufacturer_info);
 
             details_box.append (manufacturer_info);
         }
@@ -177,9 +186,15 @@ public class About.HardwareView : Gtk.Box {
         hostname_entry.add_css_class ("spin");
 
         set_host_name.begin (hostname_entry.text, (obj, res) => {
-            set_host_name.end (res);
-            hostname_entry.secondary_icon_name = "process-completed-symbolic";
-            hostname_entry.secondary_icon_tooltip_text = _("Device name saved");
+            if (set_host_name.end (res)) {
+                hostname_entry.secondary_icon_name = "process-completed-symbolic";
+                hostname_entry.secondary_icon_tooltip_text = _("Device name saved");
+            } else {
+                // Keep the typed name so it can be tried again
+                hostname_entry.secondary_icon_name = "document-save-symbolic";
+                hostname_entry.secondary_icon_tooltip_text = _("Could not save the device name. Click to try again");
+            }
+
             hostname_entry.remove_css_class ("spin");
         });
     }
@@ -445,6 +460,28 @@ public class About.HardwareView : Gtk.Box {
         } catch (Error e) {
             debug (e.message);
             oem_enabled = false;
+
+            // No OEM file: show what the firmware reports
+            get_system_interface_instance ();
+            if (system_interface != null) {
+                manufacturer_name = firmware_string (system_interface.hardware_vendor);
+                product_name = firmware_string (system_interface.hardware_model);
+            }
+        }
+    }
+
+    // Drops the placeholders some firmware ships instead of a real value
+    private static string? firmware_string (string? value) {
+        switch (value) {
+            case null:
+            case "":
+            case "Default string":
+            case "System manufacturer":
+            case "System Product Name":
+            case "To Be Filled By O.E.M.":
+                return null;
+            default:
+                return value;
         }
     }
 
@@ -624,7 +661,8 @@ public class About.HardwareView : Gtk.Box {
     private bool has_hostname_permission () {
         request_hostname_permission ();
 
-        return hostname_permission != null && hostname_permission.allowed;
+        // An admin who still has to type their password counts: saving shows the prompt
+        return hostname_permission != null && (hostname_permission.allowed || hostname_permission.can_acquire);
     }
 
     // Generate static hostname from pretty hostname
@@ -672,26 +710,24 @@ public class About.HardwareView : Gtk.Box {
         return hostname;
     }
 
-    private async void set_host_name (string hostname) {
+    private async bool set_host_name (string hostname) {
         get_system_interface_instance ();
 
         if (system_interface == null) {
-            return;
-        }
-
-        request_hostname_permission ();
-
-        if (hostname_permission == null) {
-            return;
+            return false;
         }
 
         string static_hostname = generate_hostname (hostname);
         try {
-            yield system_interface.set_pretty_hostname (hostname, false);
-            yield system_interface.set_static_hostname (static_hostname, false);
+            // Static first: its authorization also covers the pretty name, so there is one prompt
+            yield system_interface.set_static_hostname (static_hostname, true);
+            yield system_interface.set_pretty_hostname (hostname, true);
         } catch (Error e) {
             warning (e.message);
+            return false;
         }
+
+        return true;
     }
 
     // Format layperson-friendly size string, replacement for GLib.format_size ().
@@ -740,8 +776,13 @@ public interface SystemInterface : Object {
 
     public abstract string pretty_hostname { owned get; }
     public abstract string static_hostname { owned get; }
+    public abstract string hardware_vendor { owned get; }
+    public abstract string hardware_model { owned get; }
 
+    // Long timeouts: these wait while the password prompt is open
+    [DBus (timeout = 300000)]
     public abstract async void set_pretty_hostname (string hostname, bool interactive) throws GLib.Error;
+    [DBus (timeout = 300000)]
     public abstract async void set_static_hostname (string hostname, bool interactive) throws GLib.Error;
 }
 

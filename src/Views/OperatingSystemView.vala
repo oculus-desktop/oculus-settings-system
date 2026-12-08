@@ -173,6 +173,8 @@ public class About.OperatingSystemView : Gtk.Box {
         };
         title.add_css_class (Granite.STYLE_CLASS_H2_LABEL);
 
+        unselect_on_focus (title);
+
         var kernel_version_label = new Gtk.Label ("%s %s".printf (uts_name.sysname, uts_name.release)) {
             selectable = true,
             xalign = 0,
