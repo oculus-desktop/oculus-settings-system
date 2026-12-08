@@ -147,7 +147,9 @@ public class About.HardwareView : Gtk.Box {
         var box = new Gtk.Box (HORIZONTAL, 32) {
             valign = CENTER
         };
-        box.append (manufacturer_logo);
+        // A logo from the OEM file wins over the firmware's, which wins over a generic computer icon
+        var firmware_logo = manufacturer_icon_path == null ? FirmwareLogo.create () : null;
+        box.append (firmware_logo ?? manufacturer_logo);
         box.append (details_box);
 
         var clamp = new Adw.Clamp () {
@@ -205,10 +207,8 @@ public class About.HardwareView : Gtk.Box {
             if (granite_settings.prefers_color_scheme == Granite.Settings.ColorScheme.DARK && manufacturer_icon_dark_path != null) {
                 path = manufacturer_icon_dark_path;
             }
-            var fileicon = new FileIcon (File.new_for_path (path));
-
             if (path != null) {
-                manufacturer_logo.gicon = fileicon;
+                manufacturer_logo.gicon = new FileIcon (File.new_for_path (path));
             }
         }
 

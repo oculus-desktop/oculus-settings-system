@@ -39,3 +39,10 @@ levelbar.pink:not(:backdrop) block.filled {
 levelbar.pink block.empty {
     background-color: alpha(@menu_separator, 0.6);
 }
+
+/* Hardware tab: firmware boot logos are drawn for a black screen */
+.firmware-logo {
+    background-color: black;
+    border-radius: 12px;
+    padding: 24px 16px;
+}
