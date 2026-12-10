@@ -5,7 +5,7 @@
 
 /**
  * Shown under the graphics information when the bundled NVIDIA kernel modules cannot load because the machine
- * uses Secure Boot and the Oculus module-signing key is not enrolled yet. /usr/libexec/oculus-nvidia-mok
+ * uses Secure Boot and the Universal Blue module-signing key (the one Easy Anti-Cheat accepts) is not enrolled yet. /usr/libexec/oculus-nvidia-mok
  * (os-image) writes the state to /run/oculus/mok-status.json at every boot and when an NVIDIA GPU appears.
  */
 public class About.NvidiaSecureBoot : Gtk.Box {
@@ -13,7 +13,7 @@ public class About.NvidiaSecureBoot : Gtk.Box {
     private const string HELPER = "/usr/libexec/oculus-nvidia-mok";
     // Fixed and public on purpose (Universal Blue does the same): MokManager only needs proof that someone is at the
     // keyboard during boot. Keep in sync with os-image's oculus-nvidia-mok and oculus-initial-setup.
-    private const string MOK_PASSWORD = "oculusdesktop";
+    private const string MOK_PASSWORD = "universalblue";
 
     private Gtk.Label message_label;
     private Gtk.Button action_button;
@@ -72,7 +72,7 @@ public class About.NvidiaSecureBoot : Gtk.Box {
                 visible = true;
                 break;
             case "pending-reboot":
-                message_label.label = _("Restart to finish setting up NVIDIA graphics. Choose “Enroll MOK” and enter the password %s.").printf (MOK_PASSWORD);
+                message_label.label = _("Restart to finish setting up NVIDIA graphics. On the blue screen, choose “Enroll MOK” and enter the password %s. If “Delete MOK” is offered too, do the same for it: it removes the earlier Oculus key.").printf (MOK_PASSWORD);
                 action_button.label = _("Restart…");
                 action_button.visible = true;
                 visible = true;
