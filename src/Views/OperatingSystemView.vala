@@ -229,6 +229,13 @@ public class About.OperatingSystemView : Gtk.Box {
         var update_button = new Gtk.Button.with_label (_("Download"));
         update_button.add_css_class (Granite.CssClass.SUGGESTED);
 
+        // Lets the user re-check while an update is already listed (a newer one may exist by now).
+        var available_refresh_button = new Gtk.Button.with_label (_("Refresh"));
+
+        var available_box = new Gtk.Box (HORIZONTAL, 6);
+        available_box.append (available_refresh_button);
+        available_box.append (update_button);
+
         var cancel_button = new Gtk.Button.with_label (_("Cancel"));
 
         var refresh_button = new Gtk.Button.with_label (_("Refresh"));
@@ -242,7 +249,7 @@ public class About.OperatingSystemView : Gtk.Box {
             valign = CENTER
         };
         button_stack.add_named (new Gtk.Grid (), "blank");
-        button_stack.add_named (update_button, "update");
+        button_stack.add_named (available_box, "update");
         button_stack.add_named (cancel_button, "cancel");
         button_stack.add_named (refresh_button, "refresh");
         button_stack.add_named (restart_button, "restart");
@@ -547,6 +554,7 @@ public class About.OperatingSystemView : Gtk.Box {
         });
 
         refresh_button.clicked.connect (refresh_clicked);
+        available_refresh_button.clicked.connect (refresh_clicked);
 
         restart_button.clicked.connect (() => LoginManager.get_instance ().reboot ());
         rollback_button.clicked.connect (rollback_clicked);
