@@ -4,9 +4,10 @@
  */
 
 /**
- * Shown under the graphics information when the bundled NVIDIA kernel modules cannot load because the machine
- * uses Secure Boot and the Universal Blue module-signing key (the one Easy Anti-Cheat accepts) is not enrolled yet. /usr/libexec/oculus-nvidia-mok
- * (os-image) writes the state to /run/oculus/mok-status.json at every boot and when an NVIDIA GPU appears.
+ * Shown under the graphics information when bundled kernel modules (NVIDIA, Razer, Xbox adapter) cannot load because
+ * the machine uses Secure Boot and the Universal Blue module-signing key (the one Easy Anti-Cheat accepts) is not
+ * enrolled yet. /usr/libexec/oculus-nvidia-mok
+ * (os-image) writes the state to /run/oculus/mok-status.json at every boot and when such hardware appears.
  */
 public class About.NvidiaSecureBoot : Gtk.Box {
     private const string STATUS_PATH = "/run/oculus/mok-status.json";
@@ -61,18 +62,18 @@ public class About.NvidiaSecureBoot : Gtk.Box {
             parser.load_from_data ((string) contents);
             status = parser.get_root ().get_object ().get_string_member_with_default ("status", "not-needed");
         } catch (Error e) {
-            debug ("No NVIDIA Secure Boot status: %s", e.message);
+            debug ("No Secure Boot status: %s", e.message);
         }
 
         switch (status) {
             case "needs-enrollment":
-                message_label.label = _("NVIDIA graphics need a one-time Secure Boot approval before they can be used.");
+                message_label.label = _("Some hardware on this computer needs a one-time Secure Boot approval before it can be used.");
                 action_button.label = _("Set Up…");
                 action_button.visible = true;
                 visible = true;
                 break;
             case "pending-reboot":
-                message_label.label = _("Restart to finish setting up NVIDIA graphics. On the blue screen, choose “Enroll MOK” and enter the password %s. If “Delete MOK” is offered too, do the same for it: it removes the earlier Oculus key.").printf (MOK_PASSWORD);
+                message_label.label = _("Restart to finish the Secure Boot approval. On the blue screen, choose “Enroll MOK” and enter the password %s. If “Delete MOK” is offered too, do the same for it: it removes the earlier Oculus key.").printf (MOK_PASSWORD);
                 action_button.label = _("Restart…");
                 action_button.visible = true;
                 visible = true;
@@ -103,7 +104,7 @@ public class About.NvidiaSecureBoot : Gtk.Box {
                 throw new GLib.IOError.FAILED ("%s", output ?? "");
             }
         } catch (Error e) {
-            critical ("Could not queue NVIDIA key enrollment: %s", e.message);
+            critical ("Could not queue key enrollment: %s", e.message);
             show_dialog (_("Couldn’t Start Setup"), _("The Secure Boot approval could not be prepared. Try again."), false);
             return;
         }
