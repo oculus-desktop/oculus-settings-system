@@ -29,6 +29,7 @@ public class About.GraphicsDetails : Gtk.Box {
     private bool restart_needed = false;
     private bool nvidia_gpu = false;
     private bool integrated_gpu = false;
+    private bool display_on_integrated = true;
 
     construct {
         orientation = VERTICAL;
@@ -118,6 +119,7 @@ public class About.GraphicsDetails : Gtk.Box {
             integrated_name = root.get_string_member_with_default ("integrated_vendor", "intel") == "amd" ? "AMD" : "Intel";
             nvidia_gpu = root.get_boolean_member_with_default ("nvidia_gpu", false);
             integrated_gpu = root.get_boolean_member_with_default ("integrated_gpu", false);
+            display_on_integrated = root.get_boolean_member_with_default ("display_on_integrated", true);
         } catch (Error e) {
             debug ("No graphics mode status: %s", e.message);
             nvidia_gpu = false;
@@ -150,10 +152,16 @@ public class About.GraphicsDetails : Gtk.Box {
             case "nvidia":
                 if (panel_gpu == "nvidia") {
                     name = _("NVIDIA only, connected directly");
-                    description = _("NVIDIA graphics draw everything and are connected straight to the built-in display.");
+                    description = _("NVIDIA graphics draw everything and are connected straight to the display.");
+                } else if (panel_gpu == "unknown") {
+                    name = _("NVIDIA only");
+                    description = _("NVIDIA graphics draw everything.");
                 } else {
                     name = _("NVIDIA only, through %s").printf (integrated_name);
                     description = _("NVIDIA graphics draw everything, but the built-in display is wired to %s graphics, so each frame is handed over to them. Some laptops can connect the display straight to NVIDIA graphics from the BIOS or firmware settings.").printf (integrated_name);
+                }
+                if (!display_on_integrated) {
+                    description += " " + _("No monitor is connected to the %s graphics, so they can't be used.").printf (integrated_name);
                 }
                 break;
             default:
