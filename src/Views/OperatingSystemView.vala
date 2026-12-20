@@ -100,6 +100,8 @@ public class About.OperatingSystemView : Gtk.Box {
     private Gtk.Label updates_description;
     private Gtk.Revealer details_button_revealer;
     private Gtk.Stack button_stack;
+    private Gtk.Button update_button;
+    private About.BlockedApps blocked_apps;
     private Gtk.Label image_label;
     private Gtk.ListBoxRow rollback_row;
     private Gtk.Label rollback_description;
@@ -226,7 +228,7 @@ public class About.OperatingSystemView : Gtk.Box {
         progress_description_box.append (update_progress_revealer);
         progress_description_box.append (updates_description);
 
-        var update_button = new Gtk.Button.with_label (_("Download"));
+        update_button = new Gtk.Button.with_label (_("Download"));
         update_button.add_css_class (Granite.CssClass.SUGGESTED);
 
         // Lets the user re-check while an update is already listed (a newer one may exist by now).
@@ -293,6 +295,17 @@ public class About.OperatingSystemView : Gtk.Box {
         updates_list.add_css_class (Granite.STYLE_CLASS_RICH_LIST);
         updates_list.append (updates_grid);
         updates_list.append (automatic_updates_button);
+
+        // Installed apps an update would stop: it waits until they are updated or uninstalled
+        blocked_apps = new About.BlockedApps ();
+        var blocked_row = new Gtk.ListBoxRow () {
+            activatable = false,
+            child = blocked_apps,
+            visible = false
+        };
+        blocked_apps.bind_property ("any", blocked_row, "visible", BindingFlags.SYNC_CREATE);
+        blocked_apps.uninstalled.connect (() => refresh_clicked.begin ());
+        updates_list.append (blocked_row);
 
         // Roll back to the previous deployment (only shown when bootc reports one)
         rollback_description = new Gtk.Label (null) {
@@ -775,6 +788,24 @@ public class About.OperatingSystemView : Gtk.Box {
                 updates_description.label = _("Manually refreshing updates may resolve the issue");
                 button_stack.visible_child_name = "refresh";
                 break;
+        }
+
+        // Listed with an update that is waiting, or that the helper just refused to download
+        string[] facts = {};
+        if (current_state.state == AVAILABLE || current_state.state == ERROR) {
+            try {
+                facts = (yield update_proxy.get_update_details ()).packages;
+            } catch (Error e) {
+                debug ("No update details: %s", e.message);
+            }
+        }
+        blocked_apps.set_facts (facts);
+        // The download would only be refused; Refresh looks again once the apps are dealt with
+        update_button.sensitive = !blocked_apps.any;
+        if (blocked_apps.any) {
+            updates_image.icon_name = "dialog-warning";
+            updates_title.label = _("Update Waiting for Your Apps");
+            updates_description.label = _("These apps would stop working. Update or uninstall them first.");
         }
 
         Idle.add (() => {

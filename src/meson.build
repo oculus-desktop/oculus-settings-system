@@ -12,6 +12,7 @@ plug_files = files(
     'Views/HardwareView.vala',
     'Views/OperatingSystemView.vala',
     'Widgets/FirmwareUpdateRow.vala',
+    'Widgets' / 'BlockedApps.vala',
     'Widgets' / 'BootcUpdateDialog.vala',
     'Widgets' / 'GraphicsDetails.vala',
     'Widgets' / 'InstalledPackagesDialog.vala',
@@ -50,6 +51,7 @@ shared_module(
         dependency('udisks2'),
         dependency('polkit-gobject-1'),
         dependency('json-glib-1.0'),
+        dependency('flatpak'),
         appstream_dep,
         meson.get_compiler('vala').find_library('posix'),
         switchboard_dep
