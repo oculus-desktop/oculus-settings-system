@@ -32,30 +32,32 @@ config_vala = configure_file(
     configuration: config_data
 )
 
+plug_deps = [
+    fwupd_dep,
+    glib_dep,
+    dependency('gio-2.0'),
+    dependency('gobject-2.0'),
+    dependency('granite-7'),
+    dependency('gtk4'),
+    dependency('libadwaita-1'),
+    dependency('libgtop-2.0'),
+    dependency('libsoup-3.0'),
+    dependency('gudev-1.0'),
+    dependency('udisks2'),
+    dependency('polkit-gobject-1'),
+    dependency('json-glib-1.0'),
+    dependency('flatpak'),
+    appstream_dep,
+    meson.get_compiler('vala').find_library('posix'),
+    switchboard_dep
+]
+
 shared_module(
     meson.project_name(),
     plug_files,
     config_vala,
     css_gresource,
-    dependencies: [
-        fwupd_dep,
-        glib_dep,
-        dependency('gio-2.0'),
-        dependency('gobject-2.0'),
-        dependency('granite-7'),
-        dependency('gtk4'),
-        dependency('libadwaita-1'),
-        dependency('libgtop-2.0'),
-        dependency('libsoup-3.0'),
-        dependency('gudev-1.0'),
-        dependency('udisks2'),
-        dependency('polkit-gobject-1'),
-        dependency('json-glib-1.0'),
-        dependency('flatpak'),
-        appstream_dep,
-        meson.get_compiler('vala').find_library('posix'),
-        switchboard_dep
-    ],
+    dependencies: plug_deps,
     install: true,
     install_dir : join_paths(switchboard_plugsdir, 'hardware')
 )

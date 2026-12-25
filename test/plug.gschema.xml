@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Stand-in for the settings daemon's schema, so the test does not depend on what is installed -->
+<schemalist>
+  <schema id="io.elementary.settings-daemon.system-update" path="/io/elementary/settings-daemon/system-update/">
+    <key name="automatic-updates" type="b"><default>false</default></key>
+  </schema>
+</schemalist>
