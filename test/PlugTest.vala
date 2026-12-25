@@ -314,8 +314,7 @@ void test_update_states () {
     window.present ();
     plug.shown ();
 
-    var stacks = all (page, typeof (Gtk.Stack));
-    var pages = (Gtk.Stack) stacks[0];
+    var pages = ((Marble.SettingsView) all (page, typeof (Marble.SettingsView))[0]).stack;
     plug.search_callback ("firmware");
     assert (pages.visible_child_name == "firmware");
     plug.search_callback ("nowhere");

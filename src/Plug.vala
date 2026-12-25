@@ -24,7 +24,7 @@ public class About.Plug : Switchboard.Plug {
     private const string FIRMWARE = "firmware";
 
     private OperatingSystemView operating_system_view;
-    private Adw.ToolbarView toolbarview;
+    private Marble.SettingsView view;
     private Gtk.Stack stack;
 
     public Plug () {
@@ -48,42 +48,23 @@ public class About.Plug : Switchboard.Plug {
     }
 
     public override Gtk.Widget get_widget () {
-        if (toolbarview == null) {
+        if (view == null) {
             operating_system_view = new OperatingSystemView ();
 
             var hardware_view = new HardwareView ();
             var firmware_view = new FirmwareView ();
 
-            stack = new Gtk.Stack () {
-                vexpand = true
+            view = new Marble.SettingsView.for_navigation () {
+                searchable = false
             };
+            stack = view.stack;
+            stack.vexpand = true;
             stack.add_titled (operating_system_view, OPERATING_SYSTEM, _("Operating System"));
             stack.add_titled (hardware_view, HARDWARE, _("Hardware"));
             stack.add_titled (firmware_view, FIRMWARE, _("Firmware"));
-
-            var stack_switcher = new Gtk.StackSwitcher () {
-                stack = stack
-            };
-
-            var size_group = new Gtk.SizeGroup (HORIZONTAL);
-            var child = stack_switcher.get_first_child ();
-            while (child != null) {
-                size_group.add_widget (child);
-                child = child.get_next_sibling ();
-            }
-
-            var headerbar = new Adw.HeaderBar () {
-                title_widget = stack_switcher
-            };
-            headerbar.add_css_class (Granite.STYLE_CLASS_FLAT);
-
-            toolbarview = new Adw.ToolbarView () {
-                content = stack
-            };
-            toolbarview.add_top_bar (headerbar);
         }
 
-        return toolbarview;
+        return view;
     }
 
     public override void shown () {
