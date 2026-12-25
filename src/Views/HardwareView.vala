@@ -382,8 +382,10 @@ public class About.HardwareView : Gtk.Box {
             return null;
         }
 
-        if (session_manager != null) {
-            return clean_name (session_manager.renderer);
+        // A null renderer means no GNOME session manager is there to ask
+        var renderer = session_manager != null ? session_manager.renderer : null;
+        if (renderer != null) {
+            return clean_name (renderer);
         }
 
         return _("Unknown Graphics");

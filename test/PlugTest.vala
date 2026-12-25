@@ -76,6 +76,7 @@ FakeUpdates updates;
 FakeLogin login;
 FakeSessionManager session_manager;
 int services_ready = 0;
+DBusConnection services;
 
 void* serve () {
     var context = new MainContext ();
@@ -84,6 +85,7 @@ void* serve () {
         var connection = new DBusConnection.for_address_sync (
             Environment.get_variable ("DBUS_SESSION_BUS_ADDRESS"),
             DBusConnectionFlags.AUTHENTICATION_CLIENT | DBusConnectionFlags.MESSAGE_BUS_CONNECTION);
+        services = connection;
         connection.register_object ("/com/oculusdesktop/settings_daemon", updates);
         connection.register_object ("/org/freedesktop/login1", login);
         connection.register_object ("/org/gnome/SessionManager", session_manager);
@@ -383,6 +385,23 @@ void test_update_states () {
     window.destroy ();
 }
 
+// A session that is not GNOME's has nobody to ask for the renderer
+void test_no_session_manager () {
+    try {
+        services.call_sync ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "ReleaseName",
+            new Variant ("(s)", "org.gnome.SessionManager"), null, DBusCallFlags.NONE, -1);
+        var view = new About.HardwareView ();
+        // The label says "Unknown Graphics" until the lookup ends, and still has to afterwards
+        var timer = new Timer ();
+        wait_until (() => timer.elapsed () > 0.5);
+        assert ("Unknown Graphics" in texts (view));
+        services.call_sync ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName",
+            new Variant ("(su)", "org.gnome.SessionManager", 0), null, DBusCallFlags.NONE, -1);
+    } catch (Error e) {
+        error ("%s", e.message);
+    }
+}
+
 int main (string[] args) {
     // The "system bus" is the test's private session bus: the real one is never touched
     Environment.set_variable ("DBUS_SYSTEM_BUS_ADDRESS", Environment.get_variable ("DBUS_SESSION_BUS_ADDRESS"), true);
@@ -419,5 +438,6 @@ int main (string[] args) {
     Test.add_func ("/system/firmware", test_firmware);
     Test.add_func ("/system/helpers", test_helpers);
     Test.add_func ("/system/update-states", test_update_states);
+    Test.add_func ("/system/no-session-manager", test_no_session_manager);
     return Test.run ();
 }
