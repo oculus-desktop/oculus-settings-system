@@ -19,7 +19,7 @@
 * Authored by: Marius Meisenzahl <mariusmeisenzahl@gmail.com>
 */
 
-public class About.FirmwareView : Switchboard.SettingsPage {
+public class About.FirmwareView : Gtk.Box {
     private Gtk.Stack stack;
     private Adw.NavigationView navigation_view;
     private FirmwareReleaseView firmware_release_view;
@@ -28,14 +28,6 @@ public class About.FirmwareView : Switchboard.SettingsPage {
     private Gtk.ListBox update_list;
     private uint num_updates = 0;
     private Fwupd.Client fwupd_client;
-
-    public FirmwareView () {
-        Object (
-            icon: new ThemedIcon ("application-x-firmware"),
-            title: _("Firmware"),
-            description: _("Firmware updates provided by device manufacturers can improve performance and fix critical security issues.")
-        );
-    }
 
     construct {
         progress_alert_view = new Granite.Placeholder ("") {
@@ -75,14 +67,37 @@ public class About.FirmwareView : Switchboard.SettingsPage {
         stack.add_child (progress_alert_view);
 
         var frame = new Gtk.Frame (null) {
-            child = stack
+            child = stack,
+            overflow = HIDDEN,
+            margin_top = 12,
+            margin_end = 12,
+            margin_bottom = 12,
+            margin_start = 12
+        };
+        frame.add_css_class (Granite.STYLE_CLASS_CARD);
+        frame.add_css_class (Granite.STYLE_CLASS_ROUNDED);
+
+        // The release view scrolls itself, so the tab fills the height instead of scrolling as a whole
+        var clamp = new Adw.Clamp () {
+            child = frame,
+            maximum_size = 600,
+            tightening_threshold = 600,
+            hexpand = true,
+            vexpand = true
         };
 
-        child = frame;
+        orientation = VERTICAL;
+        append (clamp);
 
         if (LoginManager.get_instance ().can_reboot_to_firmware_setup ()) {
-            var reboot_to_firmware_setup_button = add_button (_("Restart to Firmware Setup…"));
+            var reboot_to_firmware_setup_button = new Gtk.Button.with_label (_("Restart to Firmware Setup…")) {
+                halign = END,
+                margin_start = 12,
+                margin_end = 12,
+                margin_bottom = 12
+            };
             reboot_to_firmware_setup_button.clicked.connect (reboot_to_firmware_setup_clicked);
+            append (reboot_to_firmware_setup_button);
         }
 
         fwupd_client = new Fwupd.Client ();

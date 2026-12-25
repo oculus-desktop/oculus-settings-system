@@ -483,6 +483,9 @@ public class About.OperatingSystemView : Gtk.Box {
 
         var main_box = new Granite.Box (VERTICAL, DOUBLE) {
             margin_top = 12,
+            margin_end = 12,
+            margin_bottom = 12,
+            margin_start = 12,
             valign = START
         };
         main_box.append (software_grid);
@@ -492,7 +495,9 @@ public class About.OperatingSystemView : Gtk.Box {
         main_box.append (links_list);
 
         clamp = new Adw.Clamp () {
-            child = main_box
+            child = main_box,
+            maximum_size = 600,
+            tightening_threshold = 600
         };
 
         scrolled_window = new Gtk.ScrolledWindow () {

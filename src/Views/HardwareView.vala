@@ -145,6 +145,10 @@ public class About.HardwareView : Gtk.Box {
         }
 
         var box = new Gtk.Box (HORIZONTAL, 32) {
+            margin_top = 12,
+            margin_end = 12,
+            margin_bottom = 12,
+            margin_start = 12,
             valign = CENTER
         };
         // A logo from the OEM file wins over the firmware's, which wins over a generic computer icon
@@ -154,14 +158,17 @@ public class About.HardwareView : Gtk.Box {
 
         var clamp = new Adw.Clamp () {
             child = box,
-            hexpand = true
+            maximum_size = 600,
+            tightening_threshold = 600
         };
 
-        margin_top = 12;
-        margin_end = 12;
-        margin_bottom = 12;
-        margin_start = 12;
-        append (clamp);
+        var scrolled = new Gtk.ScrolledWindow () {
+            child = clamp,
+            hscrollbar_policy = NEVER,
+            hexpand = true,
+            vexpand = true
+        };
+        append (scrolled);
 
         granite_settings.notify["prefers-color-scheme"].connect (() => {
             update_manufacturer_logo ();

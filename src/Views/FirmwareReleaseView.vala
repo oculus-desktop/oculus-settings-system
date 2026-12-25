@@ -16,7 +16,7 @@ public class About.FirmwareReleaseView : Adw.NavigationPage {
     private Gtk.Revealer update_button_revealer;
     private Gtk.Button update_button;
     private Gtk.Label title_label;
-    private Gtk.Label summary_label;
+    private Granite.HeaderLabel summary_label;
     private Gtk.Label description_label;
     private Gtk.Label version_value_label;
     private Gtk.Label vendor_value_label;
@@ -52,11 +52,9 @@ public class About.FirmwareReleaseView : Adw.NavigationPage {
         header_bar.pack_start (back_button);
         header_bar.pack_end (update_button_revealer);
 
-        summary_label = new Gtk.Label ("") {
-            halign = START,
-            wrap = true
+        summary_label = new Granite.HeaderLabel ("") {
+            halign = START
         };
-        summary_label.add_css_class (Granite.STYLE_CLASS_H2_LABEL);
 
         description_label = new Gtk.Label ("") {
             halign = START,
