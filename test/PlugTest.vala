@@ -254,6 +254,7 @@ void test_firmware () {
     var shown = texts (view);
     assert (view.title == "Dock");
     assert ("Fixes charging" in shown && "Acme" in shown);
+    assert ("Better\n" in shown);
     assert ("2 minutes" in shown && format_size (3000000) in shown);
     assert (button (view, "Update").sensitive);
 

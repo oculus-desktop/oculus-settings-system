@@ -199,7 +199,7 @@ public class About.FirmwareReleaseView : Adw.NavigationPage {
         summary_label.label = release.get_summary ();
         try {
 #if HAS_APPSTREAM_1_0
-            description_label.label = AppStream.markup_convert (release.get_description (), AppStream.MarkupKind.XML);
+            description_label.label = AppStream.markup_convert (release.get_description (), AppStream.MarkupKind.TEXT);
 #else
             description_label.label = AppStream.markup_convert_simple (release.get_description ());
 #endif
