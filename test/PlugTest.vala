@@ -107,7 +107,7 @@ delegate bool Condition ();
 void wait_until (Condition condition) {
     var timer = new Timer ();
     while (!condition ()) {
-        assert (timer.elapsed () < 15);
+        assert_cmpfloat (timer.elapsed (), CompareOperator.LT, 15);
         if (!MainContext.default ().iteration (false)) {
             Thread.usleep (2000);
         }
@@ -168,28 +168,30 @@ void test_update_details () {
     });
     var dialog = new About.BootcUpdateDialog (facts);
     var shown = texts (dialog);
-    assert ("45.20261220" in shown && "ghcr.io/oculus-desktop/os-image:latest" in shown);
-    assert ("%s in 3 new layers".printf (format_size (1500000)) in shown);
-    assert ("%s in 60 layers".printf (format_size (4000000000)) in shown);
+    assert_true ("45.20261220" in shown);
+    assert_true ("ghcr.io/oculus-desktop/os-image:latest" in shown);
+    assert_true ("%s in 3 new layers".printf (format_size (1500000)) in shown);
+    assert_true ("%s in 60 layers".printf (format_size (4000000000)) in shown);
     // A malformed size gets no row rather than a wrong one
-    assert (!("Replaced" in shown));
-    assert ("0123456789ab\n" in shown && !("sha256:" in shown));
-    assert ("3 package changes" in shown);
-    assert ("kernel  <small>7.1 -&gt; 7.2</small>" in shown);
-    assert ("&lt;old&gt;  <small>1.0</small>" in shown);
+    assert_false ("Replaced" in shown);
+    assert_true ("0123456789ab\n" in shown);
+    assert_false ("sha256:" in shown);
+    assert_true ("3 package changes" in shown);
+    assert_true ("kernel  <small>7.1 -&gt; 7.2</small>" in shown);
+    assert_true ("&lt;old&gt;  <small>1.0</small>" in shown);
     dialog.destroy ();
 
     var empty = new About.BootcUpdateDialog (new Gtk.StringList (null));
-    assert (!("package changes" in texts (empty)));
-    assert (!("Version" in texts (empty)));
+    assert_false ("package changes" in texts (empty));
+    assert_false ("Version" in texts (empty));
     empty.destroy ();
 
     var list = new About.UpdateDetailsDialog (new Gtk.StringList ({ "bash", "glibc" }));
     list.present ();
-    assert ("2 packages will be upgraded" in texts (list));
+    assert_true ("2 packages will be upgraded" in texts (list));
     wait_until (() => "glibc" in texts (list));
     list.response (Gtk.ResponseType.CLOSE);
-    assert (!list.visible);
+    assert_false (list.visible);
 }
 
 void test_installed_packages () {
@@ -198,35 +200,37 @@ void test_installed_packages () {
     // The signing keys rpm also lists are not packages
     wait_until (() => "3 packages" in texts (dialog));
     wait_until (() => "zsh" in texts (dialog));
-    assert (!("gpg-pubkey" in texts (dialog)));
+    assert_false ("gpg-pubkey" in texts (dialog));
     var entries = all (dialog, typeof (Gtk.SearchEntry));
     var search = (Gtk.SearchEntry) entries[0];
     search.text = "BA";
     wait_until (() => "1 of 3 packages" in texts (dialog));
     dialog.response (Gtk.ResponseType.CLOSE);
-    assert (!dialog.visible);
+    assert_false (dialog.visible);
 }
 
 void test_blocked_apps () {
     var blocked = new About.BlockedApps ();
     blocked.set_facts ({ "up: bash 1 -> 2", "blocked: org.example.Old\torg.example.Runtime//1", "blocked: broken" });
-    assert (blocked.any);
+    assert_true (blocked.any);
     var shown = texts (blocked);
     // An app with no desktop file is named by its ID
-    assert ("org.example.Old\n" in shown);
-    assert ("Needs org.example.Runtime//1, which the new version doesn't have" in shown);
-    assert (!("broken" in shown));
+    assert_true ("org.example.Old\n" in shown);
+    assert_true ("Needs org.example.Runtime//1, which the new version doesn't have" in shown);
+    assert_false ("broken" in shown);
 
     var window = new Gtk.Window () { child = blocked };
     window.present ();
     button (blocked, "Uninstall").clicked ();
     var dialog = toplevel<Granite.MessageDialog> ();
-    assert (dialog != null && dialog.primary_text == "Uninstall org.example.Old?");
+    assert_nonnull (dialog);
+    assert_cmpstr (dialog.primary_text, CompareOperator.EQ, "Uninstall org.example.Old?");
     dialog.response (Gtk.ResponseType.CANCEL);
-    assert (button (blocked, "Uninstall").sensitive);
+    assert_true (button (blocked, "Uninstall").sensitive);
 
     blocked.set_facts ({});
-    assert (!blocked.any && blocked.get_first_child () == null);
+    assert_false (blocked.any);
+    assert_null (blocked.get_first_child ());
     window.destroy ();
 }
 
@@ -244,37 +248,40 @@ void test_firmware () {
     release.add_flag (Fwupd.ReleaseFlags.IS_UPGRADE);
 
     var row = new About.Widgets.FirmwareUpdateRow (device, release);
-    assert (row.is_updatable && "1.0 → 1.2" in texts (row));
+    assert_true (row.is_updatable);
+    assert_true ("1.0 → 1.2" in texts (row));
     bool asked = false;
     row.update.connect (() => asked = true);
     button (row, "Update").clicked ();
-    assert (asked);
-    assert (!new About.Widgets.FirmwareUpdateRow (device, null).is_updatable);
+    assert_true (asked);
+    assert_false (new About.Widgets.FirmwareUpdateRow (device, null).is_updatable);
 
     var view = new About.FirmwareReleaseView ();
     view.update_view (device, release);
     var shown = texts (view);
-    assert (view.title == "Dock");
-    assert ("Fixes charging" in shown && "Acme" in shown);
-    assert ("Better\n" in shown);
-    assert ("2 minutes" in shown && format_size (3000000) in shown);
-    assert (button (view, "Update").sensitive);
+    assert_cmpstr (view.title, CompareOperator.EQ, "Dock");
+    assert_true ("Fixes charging" in shown);
+    assert_true ("Acme" in shown);
+    assert_true ("Better\n" in shown);
+    assert_true ("2 minutes" in shown);
+    assert_true (format_size (3000000) in shown);
+    assert_true (button (view, "Update").sensitive);
 
     device.set_version ("1.2");
     release.set_install_duration (10);
     view.update_view (device, release);
-    assert (!button (view, "Up to date").sensitive);
-    assert ("less than a minute" in texts (view));
+    assert_false (button (view, "Up to date").sensitive);
+    assert_true ("less than a minute" in texts (view));
 
     view.update_view (device, null);
     var stacks = all (view, typeof (Gtk.Stack));
-    assert (((Gtk.Stack) stacks[0]).visible_child is Granite.Placeholder);
+    assert_true (((Gtk.Stack) stacks[0]).visible_child is Granite.Placeholder);
 }
 
 void test_helpers () {
-    assert (About.ARMPartDecoder.decode_arm_model ("0x41", "0xd03") == "ARM Cortex-A53");
-    assert (About.ARMPartDecoder.decode_arm_model ("0x41", "nonsense") == null);
-    assert (About.ARMPartDecoder.decode_arm_model ("0", "0xd03") == null);
+    assert_cmpstr (About.ARMPartDecoder.decode_arm_model ("0x41", "0xd03"), CompareOperator.EQ, "ARM Cortex-A53");
+    assert_null (About.ARMPartDecoder.decode_arm_model ("0x41", "nonsense"));
+    assert_null (About.ARMPartDecoder.decode_arm_model ("0", "0xd03"));
 
     // Text selected by gaining focus is unselected again; a selection made by hand is left alone
     var label = new Gtk.Label ("Device name") { selectable = true };
@@ -293,11 +300,13 @@ void test_helpers () {
     window.destroy ();
 
     var manager = About.LoginManager.get_instance ();
-    assert (manager.can_reboot_to_firmware_setup ());
-    assert (manager.set_reboot_to_firmware_setup () == null);
-    assert (manager.reboot () && manager.shutdown ());
-    assert (AtomicInt.get (ref login.firmware) == 1 && AtomicInt.get (ref login.reboots) == 1);
-    assert (AtomicInt.get (ref login.shutdowns) == 1);
+    assert_true (manager.can_reboot_to_firmware_setup ());
+    assert_no_error (manager.set_reboot_to_firmware_setup ());
+    assert_true (manager.reboot ());
+    assert_true (manager.shutdown ());
+    assert_cmpint (AtomicInt.get (ref login.firmware), CompareOperator.EQ, 1);
+    assert_cmpint (AtomicInt.get (ref login.reboots), CompareOperator.EQ, 1);
+    assert_cmpint (AtomicInt.get (ref login.shutdowns), CompareOperator.EQ, 1);
 }
 
 void change (SystemUpdate.State state) {
@@ -308,7 +317,7 @@ void change (SystemUpdate.State state) {
 void test_update_states () {
     var plug = new About.Plug ();
     var page = plug.get_widget ();
-    assert (plug.get_widget () == page);
+    assert_true (plug.get_widget () == page);
     var window = new Gtk.Window () {
         child = page,
         default_width = 800,
@@ -319,9 +328,9 @@ void test_update_states () {
 
     var pages = ((Marble.SettingsView) all (page, typeof (Marble.SettingsView))[0]).stack;
     plug.search_callback ("firmware");
-    assert (pages.visible_child_name == "firmware");
+    assert_cmpstr (pages.visible_child_name, CompareOperator.EQ, "firmware");
     plug.search_callback ("nowhere");
-    assert (pages.visible_child_name == "operating-system");
+    assert_cmpstr (pages.visible_child_name, CompareOperator.EQ, "operating-system");
 
     var views = all (page, typeof (About.OperatingSystemView));
     var view = views[0];
@@ -333,7 +342,7 @@ void test_update_states () {
     wait_until (() => "Updates Available" in texts (view));
     wait_until (() => "2 updates available (%s)".printf (format_size (2000000)) in texts (view));
     var update = button (view, "Download");
-    assert (update.sensitive);
+    assert_true (update.sensitive);
     update.clicked ();
     wait_until (() => AtomicInt.get (ref updates.updates) == 1);
 
@@ -341,7 +350,7 @@ void test_update_states () {
     updates.packages = { "blocked: org.example.Old\torg.example.Runtime" };
     change (AVAILABLE);
     wait_until (() => "Update Waiting for Your Apps" in texts (view));
-    assert (!update.sensitive);
+    assert_false (update.sensitive);
 
     updates.packages = {};
     updates.message = "Fetching";
@@ -351,7 +360,7 @@ void test_update_states () {
     wait_until (() => "Downloading Updates" in texts (view));
     var bars = all (view, typeof (Gtk.ProgressBar));
     var bar = (Gtk.ProgressBar) bars[0];
-    assert (bar.fraction == 0.4);
+    assert_cmpfloat (bar.fraction, CompareOperator.EQ, 0.4);
     updates.remaining = 250000;
     change (DOWNLOADING);
     wait_until (() => "%s of %s".printf (format_size (750000), format_size (1000000)) in texts (view));
@@ -378,7 +387,7 @@ void test_update_states () {
     var done = false;
     plug.search.begin ("firmware", (obj, res) => {
         var results = plug.search.end (res);
-        assert (results["System → Firmware"] == "firmware");
+        assert_cmpstr (results["System → Firmware"], CompareOperator.EQ, "firmware");
         done = true;
     });
     wait_until (() => done);
@@ -394,7 +403,7 @@ void test_no_session_manager () {
         // The label says "Unknown Graphics" until the lookup ends, and still has to afterwards
         var timer = new Timer ();
         wait_until (() => timer.elapsed () > 0.5);
-        assert ("Unknown Graphics" in texts (view));
+        assert_true ("Unknown Graphics" in texts (view));
         services.call_sync ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName",
             new Variant ("(su)", "org.gnome.SessionManager", 0), null, DBusCallFlags.NONE, -1);
     } catch (Error e) {

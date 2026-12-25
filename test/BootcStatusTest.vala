@@ -18,12 +18,12 @@ string read_fixture (string name) {
 void test_up_to_date () {
     try {
         var status = About.BootcStatus.parse (read_fixture ("status-up-to-date.json"));
-        assert (status.spec_image == "ghcr.io/oculus-desktop/os-image:latest");
-        assert (status.booted.version == "45.20261201.0");
-        assert (status.booted.image_ref == "ghcr.io/oculus-desktop/os-image:latest");
-        assert (status.booted.short_digest == "aaaaaaaaaaaa");
-        assert (status.staged == null);
-        assert (status.rollback == null);
+        assert_cmpstr (status.spec_image, CompareOperator.EQ, "ghcr.io/oculus-desktop/os-image:latest");
+        assert_cmpstr (status.booted.version, CompareOperator.EQ, "45.20261201.0");
+        assert_cmpstr (status.booted.image_ref, CompareOperator.EQ, "ghcr.io/oculus-desktop/os-image:latest");
+        assert_cmpstr (status.booted.short_digest, CompareOperator.EQ, "aaaaaaaaaaaa");
+        assert_null (status.staged);
+        assert_null (status.rollback);
     } catch (Error e) {
         error (e.message);
     }
@@ -32,10 +32,10 @@ void test_up_to_date () {
 void test_staged_with_rollback () {
     try {
         var status = About.BootcStatus.parse (read_fixture ("status-staged-with-rollback.json"));
-        assert (status.staged != null);
-        assert (status.staged.version == "45.20261203.0");
-        assert (status.rollback != null);
-        assert (status.rollback.version == "45.20261120.0");
+        assert_nonnull (status.staged);
+        assert_cmpstr (status.staged.version, CompareOperator.EQ, "45.20261203.0");
+        assert_nonnull (status.rollback);
+        assert_cmpstr (status.rollback.version, CompareOperator.EQ, "45.20261120.0");
     } catch (Error e) {
         error (e.message);
     }
