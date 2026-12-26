@@ -3,7 +3,7 @@
  * SPDX-FileCopyrightText: 2026 Oculus Desktop
  */
 
-// The real page and its dialogs. The update daemon and logind are stand-ins on the test's private bus; rpm is a fake
+// The real page and its dialogs. The update daemon and logind are stand-ins on a private bus the test owns; rpm is a fake
 // program on the PATH.
 
 [DBus (name = "io.elementary.settings_daemon.SystemUpdate")]
@@ -72,34 +72,118 @@ public class FakeSessionManager : Object {
     public string renderer { owned get; set; default = "NVIDIA Corporation TU117M [GeForce GTX 1650]"; }
 }
 
+// The appearance settings Granite asks for at start, which the private bus has nobody else to answer
+[DBus (name = "org.freedesktop.portal.Settings")]
+public class FakePortal : Object {
+    public Variant read (string name_space, string key) throws DBusError, IOError {
+        // No preference: a colour out of range for the accent, zero for the rest
+        var value = key == "accent-color"
+            ? new Variant ("(ddd)", -1.0, -1.0, -1.0)
+            : new Variant.uint32 (0);
+        return new Variant.variant (value);
+    }
+}
+
+// Stand-ins on a connection and thread of their own, because the page calls some of them synchronously. The "system
+// bus" is the same private bus.
+class Services {
+    public DBusConnection connection;
+    private MainContext context = new MainContext ();
+    private MainLoop loop;
+    private Thread<void> thread;
+
+    public Services (string[] names, string[] paths, Object[] objects) {
+        loop = new MainLoop (context);
+        var ready = new AsyncQueue<string> ();
+        thread = new Thread<void> ("services", () => {
+            context.push_thread_default ();
+            try {
+                connection = new DBusConnection.for_address_sync (
+                    Environment.get_variable ("DBUS_SESSION_BUS_ADDRESS"),
+                    DBusConnectionFlags.AUTHENTICATION_CLIENT | DBusConnectionFlags.MESSAGE_BUS_CONNECTION);
+                for (int i = 0; i < objects.length; i++) {
+                    register (paths[i], objects[i]);
+                }
+                foreach (unowned var name in names) {
+                    connection.call_sync ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+                        "RequestName", new Variant ("(su)", name, 0), null, DBusCallFlags.NONE, -1);
+                }
+            } catch (Error e) {
+                error ("%s", e.message);
+            }
+            ready.push ("ready");
+            loop.run ();
+            context.pop_thread_default ();
+        });
+        ready.pop ();
+    }
+
+    // register_object needs the static type to know which interface to publish
+    private void register (string path, Object object) throws Error {
+        if (object is FakeUpdates) {
+            connection.register_object (path, (FakeUpdates) object);
+        } else if (object is FakeLogin) {
+            connection.register_object (path, (FakeLogin) object);
+        } else if (object is FakeSessionManager) {
+            connection.register_object (path, (FakeSessionManager) object);
+        } else {
+            connection.register_object (path, (FakePortal) object);
+        }
+    }
+
+    public void quit () {
+        try {
+            connection.close_sync ();
+        } catch (Error e) {
+            error ("%s", e.message);
+        }
+        loop.quit ();
+        thread.join ();
+    }
+}
+
+// Fresh stand-ins for each case that talks to the services
 FakeUpdates updates;
 FakeLogin login;
 FakeSessionManager session_manager;
-int services_ready = 0;
-DBusConnection services;
+Services services;
 
-void* serve () {
-    var context = new MainContext ();
-    context.push_thread_default ();
+void set_up_services (void* fixture) {
+    updates = new FakeUpdates ();
+    login = new FakeLogin ();
+    session_manager = new FakeSessionManager ();
+    services = new Services (
+        { "com.oculusdesktop.settings-daemon", "org.freedesktop.login1", "org.gnome.SessionManager" },
+        { "/com/oculusdesktop/settings_daemon", "/org/freedesktop/login1", "/org/gnome/SessionManager" },
+        { updates, login, session_manager });
+}
+
+void tear_down_services (void* fixture) {
+    services.quit ();
+}
+
+// An rpm of the test's own at the front of the PATH
+string rpm_dir;
+string old_path;
+
+void set_up_rpm (void* fixture) {
+    old_path = Environment.get_variable ("PATH");
     try {
-        var connection = new DBusConnection.for_address_sync (
-            Environment.get_variable ("DBUS_SESSION_BUS_ADDRESS"),
-            DBusConnectionFlags.AUTHENTICATION_CLIENT | DBusConnectionFlags.MESSAGE_BUS_CONNECTION);
-        services = connection;
-        connection.register_object ("/com/oculusdesktop/settings_daemon", updates);
-        connection.register_object ("/org/freedesktop/login1", login);
-        connection.register_object ("/org/gnome/SessionManager", session_manager);
-        foreach (var name in new string[] { "com.oculusdesktop.settings-daemon", "org.freedesktop.login1",
-                                              "org.gnome.SessionManager" }) {
-            connection.call_sync ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
-                "RequestName", new Variant ("(su)", name, 0), null, DBusCallFlags.NONE, -1);
-        }
-        AtomicInt.set (ref services_ready, 1);
-        new MainLoop (context).run ();
+        rpm_dir = DirUtils.make_tmp ("system-test-XXXXXX");
+        var rpm = Path.build_filename (rpm_dir, "rpm");
+        FileUtils.set_contents (rpm, "#!/bin/sh\nprintf 'zsh\\t5.9\\tx86_64\\nbash\\t5.3\\tx86_64\\n" +
+            "gpg-pubkey\\t1\\tnoarch\\nglibc\\t2.44\\tx86_64\\n'\n");
+        FileUtils.chmod (rpm, 0755);
     } catch (Error e) {
         error ("%s", e.message);
     }
-    return null;
+    Environment.set_variable ("PATH", rpm_dir + ":" + old_path, true);
+}
+
+void tear_down_rpm (void* fixture) {
+    Environment.set_variable ("PATH", old_path, true);
+    FileUtils.remove (Path.build_filename (rpm_dir, "rpm"));
+    DirUtils.remove (rpm_dir);
 }
 
 delegate bool Condition ();
@@ -194,7 +278,7 @@ void test_update_details () {
     assert_false (list.visible);
 }
 
-void test_installed_packages () {
+void test_installed_packages (void* fixture) {
     var dialog = new About.InstalledPackagesDialog ();
     dialog.present ();
     // The signing keys rpm also lists are not packages
@@ -278,7 +362,7 @@ void test_firmware () {
     assert_true (((Gtk.Stack) stacks[0]).visible_child is Granite.Placeholder);
 }
 
-void test_helpers () {
+void test_helpers (void* fixture) {
     assert_cmpstr (About.ARMPartDecoder.decode_arm_model ("0x41", "0xd03"), CompareOperator.EQ, "ARM Cortex-A53");
     assert_null (About.ARMPartDecoder.decode_arm_model ("0x41", "nonsense"));
     assert_null (About.ARMPartDecoder.decode_arm_model ("0", "0xd03"));
@@ -335,7 +419,7 @@ void change (SystemUpdate.State state) {
     updates.state_changed ();
 }
 
-void test_update_states () {
+void test_update_states (void* fixture) {
     var plug = new About.Plug ();
     var page = plug.get_widget ();
     assert_true (plug.get_widget () == page);
@@ -416,58 +500,75 @@ void test_update_states () {
 }
 
 // A session that is not GNOME's has nobody to ask for the renderer
-void test_no_session_manager () {
+void test_no_session_manager (void* fixture) {
     try {
-        services.call_sync ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "ReleaseName",
+        services.connection.call_sync ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+            "ReleaseName",
             new Variant ("(s)", "org.gnome.SessionManager"), null, DBusCallFlags.NONE, -1);
         var view = new About.HardwareView ();
         // The label says "Unknown Graphics" until the lookup ends, and still has to afterwards
         var timer = new Timer ();
         wait_until (() => timer.elapsed () > 0.5);
         assert_true ("Unknown Graphics" in texts (view));
-        services.call_sync ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName",
-            new Variant ("(su)", "org.gnome.SessionManager", 0), null, DBusCallFlags.NONE, -1);
     } catch (Error e) {
         error ("%s", e.message);
     }
 }
 
+void add (TestSuite suite, string name, TestFixtureFunc set_up, TestFixtureFunc body, TestFixtureFunc tear_down) {
+    suite.add (new TestCase (name, set_up, body, tear_down));
+}
+
 int main (string[] args) {
-    // The "system bus" is the test's private session bus: the real one is never touched
-    Environment.set_variable ("DBUS_SYSTEM_BUS_ADDRESS", Environment.get_variable ("DBUS_SESSION_BUS_ADDRESS"), true);
-    try {
-        var dir = DirUtils.make_tmp ("system-test-XXXXXX");
-        var rpm = Path.build_filename (dir, "rpm");
-        FileUtils.set_contents (rpm, "#!/bin/sh\nprintf 'zsh\\t5.9\\tx86_64\\nbash\\t5.3\\tx86_64\\n" +
-            "gpg-pubkey\\t1\\tnoarch\\nglibc\\t2.44\\tx86_64\\n'\n");
-        FileUtils.chmod (rpm, 0755);
-        Environment.set_variable ("PATH", dir + ":" + Environment.get_variable ("PATH"), true);
-    } catch (Error e) {
-        error ("%s", e.message);
+    // A bus of the test's own, doubling as the system bus: the real ones are never touched. GTestDBus clears the
+    // display and the runtime folder along with the bus address.
+    string?[] saved = {};
+    string[] keep = { "DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR" };
+    foreach (unowned var name in keep) {
+        saved += Environment.get_variable (name);
     }
+    var bus = new TestDBus (TestDBusFlags.NONE);
+    bus.up ();
+    for (int i = 0; i < keep.length; i++) {
+        if (saved[i] != null) {
+            Environment.set_variable (keep[i], saved[i], true);
+        }
+    }
+    Environment.set_variable ("DBUS_SYSTEM_BUS_ADDRESS", bus.get_bus_address (), true);
 
     if (!Gtk.init_check ()) {
+        bus.stop ();
         return 77;
     }
+    var portal = new Services ({ "org.freedesktop.portal.Desktop" }, { "/org/freedesktop/portal/desktop" },
+        { new FakePortal () });
     Adw.init ();
     Granite.init ();
     Test.init (ref args);
     Log.set_always_fatal (LogLevelFlags.LEVEL_ERROR | LogLevelFlags.LEVEL_CRITICAL);
 
-    updates = new FakeUpdates ();
-    login = new FakeLogin ();
-    session_manager = new FakeSessionManager ();
-    new Thread<void*> ("services", serve);
-    while (AtomicInt.get (ref services_ready) == 0) {
-        Thread.usleep (1000);
-    }
-
     Test.add_func ("/system/update-details", test_update_details);
-    Test.add_func ("/system/installed-packages", test_installed_packages);
     Test.add_func ("/system/blocked-apps", test_blocked_apps);
     Test.add_func ("/system/firmware", test_firmware);
-    Test.add_func ("/system/helpers", test_helpers);
-    Test.add_func ("/system/update-states", test_update_states);
-    Test.add_func ("/system/no-session-manager", test_no_session_manager);
-    return Test.run ();
+
+    var packages = new TestSuite ("system-rpm");
+    add (packages, "installed-packages", set_up_rpm, test_installed_packages, tear_down_rpm);
+    TestSuite.get_root ().add_suite ((owned) packages);
+    var daemons = new TestSuite ("system-services");
+    add (daemons, "helpers", set_up_services, test_helpers, tear_down_services);
+    add (daemons, "update-states", set_up_services, test_update_states, tear_down_services);
+    add (daemons, "no-session-manager", set_up_services, test_no_session_manager, tear_down_services);
+    TestSuite.get_root ().add_suite ((owned) daemons);
+
+    var result = Test.run ();
+    // The shared connections would end the process when the bus goes
+    try {
+        Bus.get_sync (BusType.SESSION).exit_on_close = false;
+        Bus.get_sync (BusType.SYSTEM).exit_on_close = false;
+    } catch (IOError e) {
+        error ("%s", e.message);
+    }
+    portal.quit ();
+    bus.stop ();
+    return result;
 }
