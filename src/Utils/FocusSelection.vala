@@ -11,7 +11,8 @@ namespace About {
     public void unselect_on_focus (Gtk.Widget widget) {
         var controller = new Gtk.EventControllerFocus ();
         controller.enter.connect (() => {
-            unowned var target = controller.get_widget ();
+            // Held until the idle has run: the page may be gone by then
+            var target = controller.get_widget ();
             Idle.add (() => {
                 int start, end;
                 if (target is Gtk.Label) {

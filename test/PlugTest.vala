@@ -299,6 +299,27 @@ void test_helpers () {
     wait_until (() => !label.get_selection_bounds (out start, out end));
     window.destroy ();
 
+    // The page can go before GTK is done with the focus: what is left to undo keeps the widget until then
+    var gone = false;
+    var doomed = new Gtk.Label ("Model") { selectable = true };
+    doomed.weak_ref (() => gone = true);
+    About.unselect_on_focus (doomed);
+    var before_it = new Gtk.Button ();
+    var page = new Gtk.Box (VERTICAL, 0);
+    page.append (before_it);
+    page.append (doomed);
+    var short_lived = new Gtk.Window () { child = page };
+    short_lived.present ();
+    wait_until (() => short_lived.is_active);
+    before_it.grab_focus ();
+    doomed.grab_focus ();
+    short_lived.destroy ();
+    short_lived = null;
+    page = null;
+    doomed = null;
+    assert_false (gone);
+    wait_until (() => gone);
+
     var manager = About.LoginManager.get_instance ();
     assert_true (manager.can_reboot_to_firmware_setup ());
     assert_no_error (manager.set_reboot_to_firmware_setup ());
